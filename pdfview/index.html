@@ -185,6 +185,9 @@ var state = {
 };
 var activeBubble = null;
 
+// Menyimpan posisi scroll setiap overlay
+var overlayScrollPositions = {};
+
 function explainError(err) {
   var name = err && err.name ? err.name : '';
   var msg = err && err.message ? err.message : String(err);
@@ -493,39 +496,66 @@ function buildOverlays(textContent, viewport, container) {
   });
 
   // 3. overlay per paragraf
-  paras.forEach(function (p) {
+  paras.forEach(function(p, index) {
     var d = document.createElement('div');
     d.className = 'para';
+    d.dataset.id = 'page-'+container.getAttribute('data-n')+'-para-'+index;
+
     d.style.left = p.x1 + 'px';
     d.style.top = p.y1 + 'px';
     d.style.width = (p.x2 - p.x1) + 'px';
     d.style.height = (p.y2 - p.y1) + 'px';
+
     d.onclick = function () {
+        // Ambil overlay aktif sebelumnya
         var prev = document.querySelector('.para.active');
 
         if (prev && prev !== d) {
-            prev.classList.remove('active');
 
-            var old = prev.querySelector('.translated');
-            if (old) old.remove();
+            var oldTranslated = prev.querySelector('.translated');
+
+            // Simpan posisi scroll sebelum overlay dihilangkan
+            if (oldTranslated) {
+                overlayScrollPositions[prev.dataset.id] =
+                    oldTranslated.scrollTop;
+            }
+
+            // Hilangkan overlay sebelumnya
+            if (oldTranslated) {
+                oldTranslated.remove();
+            }
+
+            prev.classList.remove('active');
         }
 
-        if (d.querySelector('.translated')) return;
-
+        // Aktifkan blok yang baru diklik
         d.classList.add('active');
 
         var translated = document.createElement('div');
         translated.className = 'translated';
-
         translated.textContent = 'Menerjemahkan...';
 
         d.appendChild(translated);
 
+        // Simpan posisi scroll setiap kali berubah
+        translated.addEventListener('scroll', function () {
+            overlayScrollPositions[d.dataset.id] =
+                translated.scrollTop;
+        }, { passive: true });
+
         translate(p.text).then(function (t) {
+
             translated.textContent = t;
-            translated.scrollTop = 0;
+
+            // Pulihkan posisi scroll sebelumnya
+            translated.scrollTop =
+                overlayScrollPositions[d.dataset.id] || 0;
+
         }).catch(function (err) {
-            translated.textContent = 'Gagal menerjemahkan: ' + err.message;
+
+            translated.textContent =
+                'Gagal menerjemahkan: ' + err.message;
+
         });
     };
 
