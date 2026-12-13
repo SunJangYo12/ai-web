@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PDF Overlay Translate</title>
+<style>
+  html, body { margin: 0; background: #525659; font-family: sans-serif; -webkit-text-size-adjust: 100%; }
+  body { padding: 8px 0 60px; }
+
+  #pages { width: 100%; }
+  .page-wrap {
+    position: relative; margin: 0 auto 8px auto; width: fit-content; max-width: 100%;
+    background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.5);
+  }
+  .page-wrap canvas { display: block; }
+  /* label sementara untuk halaman yang belum dirender */
+  .page-wrap:not(.done)::before {
+    content: 'Halaman ' attr(data-n); position: absolute; left: 0; right: 0; top: 45%;
+    text-align: center; color: #bbb; font-size: 18px; pointer-events: none;
+  }
+
+  .para {
+    position: absolute; cursor: pointer; border-radius: 2px;
+    -webkit-tap-highlight-color: rgba(255,235,59,.4);
+  }
+  .para:hover, .para.active { background: rgba(255,235,59,.28); }
+  /* perangkat sentuh tidak punya hover: beri tanda tipis supaya area ketuk terlihat */
+  @media (hover: none) {
+    .para { background: rgba(255,235,59,.12); outline: 1px dashed rgba(200,160,0,.35); }
+    .para.active { background: rgba(255,235,59,.35); }
+  }
+
+  .bubble {
+    position: absolute; z-index: 20; box-sizing: border-box; padding: 8px 10px;
+    background: #fffde7; color: #222; border: 1px solid #f9a825; border-radius: 6px;
+    font-size: 14px; line-height: 1.4; box-shadow: 0 2px 8px rgba(0,0,0,.35);
+  }
+  .bubble.err { background: #ffebee; border-color: #c62828; color: #b71c1c; }
+
+  /* indikator halaman (ketuk untuk lompat) */
+  #pageInd {
+    position: fixed; top: 8px; left: 8px; z-index: 100; padding: 6px 10px;
+    font-size: 12px; border: 0; border-radius: 14px; background: #323639; color: #fff; opacity: .85;
+  }
+
+  /* kotak error yang terlihat di halaman */
+  #err {
+    display: none; margin: 12px; padding: 12px 14px; border-radius: 6px;
+    background: #ffebee; color: #b71c1c; border: 1px solid #c62828;
+    font-size: 14px; line-height: 1.45; white-space: pre-wrap; word-break: break-word;
+  }
+
+  /* panel debug (berguna di HP yang tidak punya console) */
+  #dbgBtn {
+    position: fixed; top: 8px; right: 8px; z-index: 100; padding: 6px 10px;
+    font-size: 12px; border: 0; border-radius: 14px; background: #323639; color: #fff; opacity: .85;
+  }
+  #dbgBtn.hasErr { background: #c62828; opacity: 1; }
+  #dbg {
+    display: none; position: fixed; left: 0; right: 0; bottom: 0; z-index: 99;
+    max-height: 45vh; overflow: auto; margin: 0; padding: 8px 10px;
+    background: rgba(0,0,0,.9); color: #cfd8dc; font: 11px/1.45 monospace;
+    white-space: pre-wrap; word-break: break-word;
+  }
+  #dbg .e { color: #ff8a80; }
+  #dbg .w { color: #ffd54f; }
+  #dbg .ok { color: #a5d6a7; }
+</style>
+</head>
+<body>
+
+<button id="pageInd" type="button">Halaman -</button>
+<button id="dbgBtn" type="button">debug</button>
+<pre id="dbg"></pre>
+<div id="err"></div>
+
+<div id="pages"></div>
+
+<!-- 1) Debug logger: dimuat PERTAMA supaya error dari script lain ikut tertangkap -->
+<script>
+var dbgEl = document.getElementById('dbg');
+var dbgBtn = document.getElementById('dbgBtn');
+var errBox = document.getElementById('err');
+var errCount = 0;
+
+function dlog(msg, level) {
+  var line = document.createElement('div');
+  line.className = level || '';
+  line.textContent = new Date().toTimeString().slice(0, 8) + '  ' + msg;
+  dbgEl.appendChild(line);
+  // batasi panjang log supaya tidak membengkak saat scroll lama
+  while (dbgEl.childNodes.length > 400) dbgEl.removeChild(dbgEl.firstChild);
+  dbgEl.scrollTop = dbgEl.scrollHeight;
+  if (level === 'e') {
+    errCount++;
+    dbgBtn.className = 'hasErr';
+    dbgBtn.textContent = 'debug (' + errCount + ' error)';
+    dbgEl.style.display = 'block'; // buka otomatis saat ada error
+  }
+  try { (level === 'e' ? console.error : console.log)('[pdfview] ' + msg); } catch (e) {}
+}
+
+// Tampilkan error besar di halaman + detail di panel debug
+function fatal(title, detail, hint) {
+  var text = title + (detail ? '\n\nDetail: ' + detail : '') + (hint ? '\n\nKemungkinan penyebab / solusi:\n' + hint : '');
+  errBox.textContent = text;
+  errBox.style.display = 'block';
+  dlog('FATAL: ' + title + (detail ? ' | ' + detail : ''), 'e');
+  if (hint) dlog('HINT: ' + hint.replace(/\n/g, ' '), 'w');
+}
+
+dbgBtn.onclick = function () {
+  dbgEl.style.display = dbgEl.style.display === 'block' ? 'none' : 'block';
+};
+
+// Tangkap semua error yang tidak tertangani
+window.onerror = function (msg, src, line, col) {
+  dlog('JS error: ' + msg + ' @ ' + (src || '?').split('/').pop() + ':' + line + ':' + col, 'e');
+};
+window.addEventListener('unhandledrejection', function (ev) {
+  var r = ev.reason;
+  dlog('Promise ditolak: ' + (r && (r.message || r.name) ? (r.name || '') + ' ' + (r.message || '') : String(r)), 'e');
+});
+
+// Info lingkungan
+dlog('URL halaman : ' + location.href);
+dlog('Protokol    : ' + location.protocol + (location.protocol === 'file:' ? '  (PERINGATAN: buka lewat http://, bukan file://)' : ''), location.protocol === 'file:' ? 'w' : '');
+dlog('Layar       : ' + screen.width + 'x' + screen.height + ', viewport ' + document.documentElement.clientWidth + 'px, DPR ' + (window.devicePixelRatio || 1));
+dlog('User agent  : ' + navigator.userAgent);
+</script>
+
+<!-- 2) pdf.js 1.2.109 (taruh pdf.js dan pdf.worker.js di folder yang sama dengan file ini) -->
+<script src="pdf.js" onerror="dlog('Gagal memuat pdf.js (404/blokir). Cek file pdf.js ada di folder yang sama.', 'e')"></script>
+
+<!-- 3) Aplikasi -->
+<script>
+// ===== Konfigurasi =====
+//var PDF_URL = 'tes.pdf';     // URL yang disajikan Apache untuk /tmp/tes.pdf
+var PDF_URL = 'paper.pdf';     // URL yang disajikan Apache untuk /tmp/tes.pdf
+var MAX_SCALE = 2.5;          // batas zoom otomatis
+var MAX_WIDTH = 1000;         // lebar maksimum halaman di desktop (px)
+var MAX_CANVAS_PIXELS = 16000000; // batas piksel canvas (iOS Safari gagal jika lebih besar)
+
+var pagesEl = document.getElementById('pages');
+var pageInd = document.getElementById('pageInd');
+var state = {
+  pdf: null, pages: [], gen: 0, lastWidth: 0,
+  queue: [], busy: false, observer: null
+};
+var activeBubble = null;
+
+function explainError(err) {
+  var name = err && err.name ? err.name : '';
+  var msg = err && err.message ? err.message : String(err);
+  if (name === 'MissingPDFException' || /Missing PDF/i.test(msg)) {
+    return ['File PDF tidak ditemukan.', 'Cek PDF_URL (' + PDF_URL + ') dan buka langsung di browser.\n' +
+      '- Pastikan "Alias" dan "Directory" Apache benar lalu reload Apache.\n' +
+      '- Jika file di /tmp dan Apache memakai PrivateTmp=true, Apache melihat /tmp yang berbeda: pindahkan file ke folder lain, mis. /var/www/pdf/.'];
+  }
+  if (name === 'InvalidPDFException' || /Invalid PDF/i.test(msg)) {
+    return ['Isi berkas bukan PDF yang valid.', '- Server mungkin mengirim halaman HTML error (403/404) dengan status 200.\n- Atau file PDF rusak / belum selesai ditulis.'];
+  }
+  if (name === 'UnexpectedResponseException' || /Unexpected server response/i.test(msg)) {
+    return ['Server membalas dengan status tak terduga.', '- 403: pastikan file bisa dibaca user Apache (www-data) dan ada "Require all granted".\n- 500: lihat error log Apache.'];
+  }
+  if (name === 'PasswordException') {
+    return ['PDF dilindungi password.', 'Versi ini belum menyediakan input password.'];
+  }
+  return ['Gagal memuat PDF.', 'Lihat panel debug untuk detail.'];
+}
+
+// ---- Pemeriksaan awal: apakah file PDF & worker benar-benar bisa diambil ----
+function preflight(url, label, expectPdf) {
+  if (typeof fetch !== 'function') { dlog('fetch() tidak tersedia, lewati pengecekan ' + label, 'w'); return; }
+  fetch(url, { method: 'HEAD' }).then(function (r) {
+    var ct = r.headers.get('content-type') || '(kosong)';
+    var len = r.headers.get('content-length') || '?';
+    dlog('Cek ' + label + ': HTTP ' + r.status + ', type ' + ct + ', ' + len + ' byte', r.ok ? 'ok' : 'e');
+    if (!r.ok) {
+      var hint = r.status === 404 ? 'Alias/path salah, atau file tidak terlihat oleh Apache (cek PrivateTmp).'
+               : r.status === 403 ? 'Izin ditolak: cek "Require all granted" dan hak baca file untuk user Apache.'
+               : 'Cek error log Apache.';
+      dlog(label + ' -> ' + hint, 'w');
+    } else if (expectPdf && ct.indexOf('pdf') === -1) {
+      dlog('Content-Type bukan application/pdf (' + ct + '). Bisa jadi bukan PDF.', 'w');
+    }
+  }).catch(function (e) {
+    dlog('Cek ' + label + ' gagal: ' + e.message + ' (jaringan/CORS?)', 'e');
+  });
+}
+
+// ---- Mulai ----
+if (typeof PDFJS === 'undefined') {
+  fatal('pdf.js tidak termuat (objek PDFJS tidak ada).',
+        'Script pdf.js gagal dimuat atau ada error sintaks di dalamnya.',
+        '- Pastikan file pdf.js (versi 1.2.109) ada di folder yang sama dengan HTML ini.\n- Cek tab Network browser untuk melihat apakah pdf.js 404.');
+} else {
+  dlog('pdf.js versi ' + (PDFJS.version || '?') + ' (build ' + (PDFJS.build || '?') + ')', 'ok');
+  PDFJS.workerSrc = 'pdf.worker.js';
+
+  preflight(PDF_URL, 'PDF', true);
+  preflight(PDFJS.workerSrc, 'worker', false);
+
+  var t0 = Date.now();
+  dlog('Memuat dokumen: ' + PDF_URL);
+  PDFJS.getDocument(PDF_URL, null, null, function (p) {
+    if (p && p.total) dlog('Unduh: ' + p.loaded + ' / ' + p.total + ' byte');
+  }).then(function (pdf) {
+    state.pdf = pdf;
+    dlog('Dokumen terbuka: ' + pdf.numPages + ' halaman (' + (Date.now() - t0) + ' ms)', 'ok');
+    // ambil objek semua halaman (ringan) supaya ukuran tiap halaman diketahui sebelum scroll
+    var ps = [];
+    for (var n = 1; n <= pdf.numPages; n++) ps.push(pdf.getPage(n));
+    return Promise.all(ps);
+  }).then(function (pages) {
+    dlog('Ukuran ' + pages.length + ' halaman terbaca (' + (Date.now() - t0) + ' ms)', 'ok');
+    state.pages = pages.map(function (pg, i) {
+      return { num: i + 1, page: pg, base: pg.getViewport(1),
+               wrap: null, canvas: null, scale: 1, viewport: null,
+               rendered: false, rendering: false, queued: false, visible: false, textP: null };
+    });
+    buildLayout();
+  }).catch(function (err) {
+    var ex = explainError(err);
+    fatal(ex[0], (err && err.name ? err.name + ': ' : '') + (err && err.message ? err.message : err), ex[1]);
+  });
+}
+
+// ---- Susunan halaman: kotak kosong berukuran tepat untuk semua halaman ----
+function buildLayout() {
+  state.gen++;
+  if (state.observer) state.observer.disconnect();
+  state.queue = [];
+  state.busy = false;
+  activeBubble = null;
+  pagesEl.innerHTML = '';
+  state.lastWidth = document.documentElement.clientWidth;
+  var avail = Math.min(state.lastWidth - 8, MAX_WIDTH);
+
+  state.pages.forEach(function (st) {
+    st.scale = Math.min(MAX_SCALE, avail / st.base.width);   // pas lebar layar
+    st.viewport = st.page.getViewport(st.scale);             // ukuran CSS (dipakai overlay)
+    st.rendered = st.rendering = st.queued = st.visible = false;
+
+    var wrap = document.createElement('div');
+    wrap.className = 'page-wrap';
+    wrap.setAttribute('data-n', st.num);
+    wrap.style.width = st.viewport.width + 'px';
+    wrap.style.height = st.viewport.height + 'px';
+    var canvas = document.createElement('canvas');
+    wrap.appendChild(canvas);
+    pagesEl.appendChild(wrap);
+    wrap._st = st;
+    st.wrap = wrap;
+    st.canvas = canvas;
+  });
+
+  dlog('Layout dibuat: ' + state.pages.length + ' halaman, lebar ' + Math.round(avail) + ' px');
+
+  if ('IntersectionObserver' in window) {
+    // pra-render ~1 layar di atas dan di bawah area terlihat
+    state.observer = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) { setVisible(e.target._st, e.isIntersecting); });
+    }, { rootMargin: '100% 0px 100% 0px' });
+    state.pages.forEach(function (st) { state.observer.observe(st.wrap); });
+  } else {
+    dlog('IntersectionObserver tidak ada, pakai pengecekan saat scroll', 'w');
+    manualCheck();
+  }
+  updateIndicator();
+}
+
+function manualCheck() {
+  var vh = window.innerHeight;
+  state.pages.forEach(function (st) {
+    var r = st.wrap.getBoundingClientRect();
+    setVisible(st, r.bottom > -vh && r.top < vh * 2);
+  });
+}
+
+function setVisible(st, vis) {
+  if (st.visible === vis) return;
+  st.visible = vis;
+  if (vis) enqueue(st);
+  else { dequeue(st); release(st); }
+}
+
+// ---- Antrean render: satu halaman sekali jalan, yang terdekat dari layar duluan ----
+function enqueue(st) {
+  if (st.rendered || st.rendering || st.queued) return;
+  st.queued = true;
+  state.queue.push(st);
+  pump();
+}
+
+function dequeue(st) {
+  if (!st.queued) return;
+  st.queued = false;
+  var i = state.queue.indexOf(st);
+  if (i >= 0) state.queue.splice(i, 1);
+}
+
+function pump() {
+  if (state.busy || !state.queue.length) return;
+  var mid = window.pageYOffset + window.innerHeight / 2;
+  var best = 0, bestD = Infinity;
+  state.queue.forEach(function (st, i) {
+    var d = Math.abs(st.wrap.offsetTop + st.wrap.offsetHeight / 2 - mid);
+    if (d < bestD) { bestD = d; best = i; }
+  });
+  var st = state.queue.splice(best, 1)[0];
+  st.queued = false;
+  state.busy = true;
+  var gen = state.gen;
+  renderPage(st).then(function () {
+    if (gen !== state.gen) return;   // layout dibangun ulang saat render berjalan
+    state.busy = false;
+    pump();
+  });
+}
+
+function renderPage(st) {
+  var gen = state.gen;
+  st.rendering = true;
+
+  var ratio = window.devicePixelRatio || 1;
+  var drawVp = st.page.getViewport(st.scale * ratio);
+  if (drawVp.width * drawVp.height > MAX_CANVAS_PIXELS) {
+    ratio = Math.sqrt(MAX_CANVAS_PIXELS / (st.viewport.width * st.viewport.height));
+    drawVp = st.page.getViewport(st.scale * ratio);
+    dlog('Halaman ' + st.num + ': resolusi diturunkan (DPR efektif ' + ratio.toFixed(2) + ') agar canvas tidak melebihi batas', 'w');
+  }
+  st.canvas.width = Math.floor(drawVp.width);
+  st.canvas.height = Math.floor(drawVp.height);
+  st.canvas.style.width = st.viewport.width + 'px';
+  st.canvas.style.height = st.viewport.height + 'px';
+  var ctx = st.canvas.getContext('2d');
+
+  var t1 = Date.now();
+  var task = st.page.render({ canvasContext: ctx, viewport: drawVp });
+  if (!st.textP) st.textP = st.page.getTextContent();
+
+  return Promise.all([task.promise || task, st.textP]).then(function (r) {
+    if (gen !== state.gen) return;
+    var text = r[1];
+    st.rendered = true;
+    st.wrap.className = 'page-wrap done';
+    var n = buildOverlays(text, st.viewport, st.wrap);
+    dlog('Halaman ' + st.num + ' selesai (' + (Date.now() - t1) + ' ms): ' + text.items.length + ' item teks, ' + n + ' paragraf', 'ok');
+    if (!text.items.length) {
+      dlog('Halaman ' + st.num + ' tidak punya teks (mungkin hasil scan). Overlay tidak muncul; butuh OCR.', 'w');
+    }
+  }).catch(function (err) {
+    if (gen !== state.gen) return;
+    dlog('Gagal merender halaman ' + st.num + ': ' + (err && err.message ? err.message : err) +
+         ' (font/gambar mungkin tidak didukung pdf.js 1.2.109, atau pdf.worker.js beda versi)', 'e');
+  }).then(function () {
+    if (gen !== state.gen) return;
+    st.rendering = false;
+    if (!st.visible) release(st);    // pengguna sudah menjauh saat render berjalan
+  });
+}
+
+// Bebaskan memori halaman yang jauh dari layar
+function release(st) {
+  if (!st.rendered || st.rendering) return;
+  st.canvas.width = st.canvas.height = 0;
+  st.canvas.style.width = st.viewport.width + 'px';
+  st.canvas.style.height = st.viewport.height + 'px';
+  if (activeBubble && st.wrap.contains(activeBubble)) activeBubble = null;
+  Array.prototype.slice.call(st.wrap.querySelectorAll('.para, .bubble')).forEach(function (n) { n.remove(); });
+  st.wrap.className = 'page-wrap';
+  st.rendered = false;
+}
+
+// ---- Indikator halaman + lompat ke halaman ----
+function currentPage() {
+  var mid = window.pageYOffset + window.innerHeight / 2;
+  var cur = 1;
+  for (var i = 0; i < state.pages.length; i++) {
+    var w = state.pages[i].wrap;
+    if (!w) return cur;
+    if (w.offsetTop <= mid) cur = i + 1; else break;
+  }
+  return cur;
+}
+
+function updateIndicator() {
+  if (!state.pages.length) return;
+  pageInd.textContent = 'Halaman ' + currentPage() + ' / ' + state.pages.length;
+}
+
+pageInd.onclick = function () {
+  if (!state.pages.length) return;
+  var v = prompt('Ke halaman (1-' + state.pages.length + '):', currentPage());
+  var n = parseInt(v, 10);
+  if (n >= 1 && n <= state.pages.length) {
+    window.scrollTo(0, state.pages[n - 1].wrap.offsetTop - 4);
+  }
+};
+
+var ticking = false;
+window.addEventListener('scroll', function () {
+  if (ticking) return;
+  ticking = true;
+  requestAnimationFrame(function () {
+    ticking = false;
+    updateIndicator();
+    if (!state.observer && state.pages.length) manualCheck();
+  });
+}, { passive: true });
+
+// Susun ulang saat lebar berubah (rotasi HP / resize), posisi baca dipertahankan.
+// Perubahan tinggi saja (address bar HP naik-turun) diabaikan.
+var resizeTimer = null;
+window.addEventListener('resize', function () {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(function () {
+    if (!state.pages.length || document.documentElement.clientWidth === state.lastWidth) return;
+    var cur = currentPage();
+    var st = state.pages[cur - 1];
+    var frac = (window.pageYOffset - st.wrap.offsetTop) / st.wrap.offsetHeight;
+    dlog('Lebar layar berubah -> susun ulang (halaman ' + cur + ')');
+    buildLayout();
+    var ns = state.pages[cur - 1];
+    window.scrollTo(0, ns.wrap.offsetTop + frac * ns.wrap.offsetHeight);
+  }, 250);
+});
+
+// ---- Overlay paragraf (algoritma Anda, diganti ke class CSS agar ramah sentuh) ----
+// Mengembalikan jumlah paragraf yang dibuat.
+function buildOverlays(textContent, viewport, container) {
+  // 1. item -> kotak di koordinat viewport
+  var items = textContent.items.filter(function (i) { return i.str.trim(); })
+    .map(function (i) {
+      var p = viewport.convertToViewportPoint(i.transform[4], i.transform[5]);
+      var size = Math.abs(i.transform[3]) * viewport.scale;
+      return { str: i.str, x: p[0], y: p[1], w: i.width * viewport.scale, size: size };
+    });
+
+  // 2. kelompokkan jadi paragraf: baris baru jika y turun wajar, paragraf baru jika gap besar
+  var paras = [], cur = null;
+  items.forEach(function (it) {
+    var gap = cur ? it.y - cur.lastY : 0;
+    var sameLine = cur && Math.abs(gap) < it.size * 0.5;
+    var nextLine = cur && gap > 0 && gap < it.size * 1.6;
+    if (cur && (sameLine || nextLine)) {
+      cur.text += (sameLine ? '' : ' ') + it.str;
+      cur.x1 = Math.min(cur.x1, it.x);
+      cur.x2 = Math.max(cur.x2, it.x + it.w);
+      cur.y2 = it.y;
+      cur.lastY = it.y;
+    } else {
+      cur = { text: it.str, x1: it.x, x2: it.x + it.w, y1: it.y - it.size, y2: it.y, lastY: it.y };
+      paras.push(cur);
+    }
+  });
+
+  // 3. overlay per paragraf
+  paras.forEach(function (p) {
+    var d = document.createElement('div');
+    d.className = 'para';
+    d.style.left = p.x1 + 'px';
+    d.style.top = p.y1 + 'px';
+    d.style.width = (p.x2 - p.x1) + 'px';
+    d.style.height = (p.y2 - p.y1 + 4) + 'px';
+    d.onclick = function () {
+      var prev = document.querySelector('.para.active');
+      if (prev) prev.classList.remove('active');
+      d.classList.add('active');
+      dlog('Terjemahkan (' + p.text.length + ' huruf): ' + p.text.slice(0, 60) + (p.text.length > 60 ? '...' : ''));
+      var b = showBubble(d, 'Menerjemahkan…');
+      translate(p.text).then(function (t) {
+        b.textContent = t;
+        placeBubble(b, d);
+      }).catch(function (err) {
+        b.className = 'bubble err';
+        b.textContent = 'Gagal menerjemahkan: ' + (err && err.message ? err.message : err);
+        placeBubble(b, d);
+        dlog('translate() gagal: ' + (err && err.message ? err.message : err), 'e');
+      });
+    };
+    container.appendChild(d);
+  });
+  return paras.length;
+}
+
+// ---- Bagian terjemahan ----
+// Sekarang masih placeholder. Ganti isi fetch dengan endpoint backend Anda
+// (jangan taruh API key di JavaScript browser).
+function translate(text) {
+  /*
+  return fetch('/translate.php', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text: text, target: 'id' })
+  }).then(function (r) {
+    if (!r.ok) throw new Error('Server terjemahan membalas HTTP ' + r.status);
+    return r.json();
+  }).then(function (j) { return j.translation; });
+  */
+  return Promise.resolve('[terjemahan contoh] ' + text);
+}
+
+function showBubble(anchor, text) {
+  if (activeBubble) activeBubble.remove();
+  var container = anchor.parentNode;
+  var b = document.createElement('div');
+  b.className = 'bubble';
+  b.textContent = text;
+  b.style.maxWidth = Math.min(360, container.clientWidth - 8) + 'px';
+  b.onclick = function () {
+    b.remove(); activeBubble = null;
+    anchor.classList.remove('active');
+  };
+  container.appendChild(b);
+  activeBubble = b;
+  placeBubble(b, anchor);
+  return b;
+}
+
+// Letakkan bubble di bawah paragraf, jaga agar tidak keluar dari halaman
+function placeBubble(b, anchor) {
+  var container = anchor.parentNode;
+  var left = parseFloat(anchor.style.left);
+  var maxLeft = container.clientWidth - b.offsetWidth - 4;
+  b.style.left = Math.max(4, Math.min(left, maxLeft)) + 'px';
+  var top = parseFloat(anchor.style.top) + parseFloat(anchor.style.height) + 4;
+  // kalau tidak muat di bawah, taruh di atas paragraf
+  if (top + b.offsetHeight > container.clientHeight) {
+    top = Math.max(4, parseFloat(anchor.style.top) - b.offsetHeight - 4);
+  }
+  b.style.top = top + 'px';
+}
+</script>
+</body>
+</html>
