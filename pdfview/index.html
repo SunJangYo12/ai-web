@@ -400,7 +400,7 @@ function renderPage(st) {
     var text = r[1];
     st.rendered = true;
     st.wrap.className = 'page-wrap done';
-    var n = buildOverlays(text, st.viewport, st.wrap);
+    var n = buildOverlays(text, st.viewport, st.wrap, st.num);
     dlog('Halaman ' + st.num + ' selesai (' + (Date.now() - t1) + ' ms): ' + text.items.length + ' item teks, ' + n + ' paragraf', 'ok');
     if (!text.items.length) {
       dlog('Halaman ' + st.num + ' tidak punya teks (mungkin hasil scan). Overlay tidak muncul; butuh OCR.', 'w');
@@ -580,7 +580,7 @@ document.getElementById('exportBtn').onclick = exportAllText;
 
 // ---- Overlay paragraf (algoritma Anda, diganti ke class CSS agar ramah sentuh) ----
 // Mengembalikan jumlah paragraf yang dibuat.
-function buildOverlays(textContent, viewport, container) {
+function buildOverlays(textContent, viewport, container, pageNo) {
   // 1. item -> kotak di koordinat viewport
   var items = textContent.items.filter(function (i) { return i.str.trim(); })
     .map(function (i) {
@@ -623,20 +623,16 @@ function buildOverlays(textContent, viewport, container) {
         var prev = document.querySelector('.para.active');
 
         if (prev && prev !== d) {
-
             var oldTranslated = prev.querySelector('.translated');
 
             // Simpan posisi scroll sebelum overlay dihilangkan
             if (oldTranslated) {
-                overlayScrollPositions[prev.dataset.id] =
-                    oldTranslated.scrollTop;
+                overlayScrollPositions[prev.dataset.id] = oldTranslated.scrollTop;
             }
-
             // Hilangkan overlay sebelumnya
             if (oldTranslated) {
                 oldTranslated.remove();
             }
-
             prev.classList.remove('active');
         }
 
@@ -655,19 +651,14 @@ function buildOverlays(textContent, viewport, container) {
                 translated.scrollTop;
         }, { passive: true });
 
-        translate(p.text).then(function (t) {
-
+        translate(pageNo, index+1).then(function (t) {
             translated.textContent = t;
 
             // Pulihkan posisi scroll sebelumnya
-            translated.scrollTop =
-                overlayScrollPositions[d.dataset.id] || 0;
+            translated.scrollTop = overlayScrollPositions[d.dataset.id] || 0;
 
         }).catch(function (err) {
-
-            translated.textContent =
-                'Gagal menerjemahkan: ' + err.message;
-
+            translated.textContent = 'Gagal menerjemahkan: ' + err.message;
         });
     };
 
@@ -676,21 +667,41 @@ function buildOverlays(textContent, viewport, container) {
   return paras.length;
 }
 
-// ---- Bagian terjemahan ----
-// Sekarang masih placeholder. Ganti isi fetch dengan endpoint backend Anda
-// (jangan taruh API key di JavaScript browser).
-function translate(text) {
-  /*
-  return fetch('/translate.php', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text: text, target: 'id' })
-  }).then(function (r) {
-    if (!r.ok) throw new Error('Server terjemahan membalas HTTP ' + r.status);
-    return r.json();
-  }).then(function (j) { return j.translation; });
-  */
-  return Promise.resolve('[terjemahan contoh] ' + text);
+function translate(pageNo, blockNo) {
+    return new Promise(function(resolve, reject) {
+        var xhr = new XMLHttpRequest();
+        var url = 'read-block.php?pdf=' +
+            'open.pdf' +
+            '&page=' + pageNo +
+            '&block=' + blockNo;
+
+        xhr.open('GET', url, true);
+        xhr.onload = function() {
+            if (xhr.status !== 200) {
+                reject(new Error('Block tidak ditemukan: HTTP ' + xhr.status));
+                return;
+            }
+
+            try {
+                var data = JSON.parse(xhr.responseText);
+
+                if (data.text_translate) {
+                    resolve(data.text_translate);
+                } else {
+                    resolve(data.text_original);
+                }
+
+            } catch (e) {
+                reject(e);
+            }
+        };
+
+        xhr.onerror = function() {
+            reject(new Error('Gagal membaca block'));
+        };
+
+        xhr.send();
+    });
 }
 
 function showBubble(anchor, text) {

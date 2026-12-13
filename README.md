@@ -2,6 +2,16 @@
 ai server kumpulan script penting yang sering
 digunakan seperti alat hacking, editor text dan banyak lagi
 
+# Translate pdf view
+```
+1. buka filemanager dan open pdf
+2. di pdfview export txt
+3. cd pdfview/open.pdf_translated; cp ../translate.py .
+4. python translate.py
+5. reload page, harusnya halaman udah tertanslate saat klik blok tertentu
+NOTE: pastikan api google translate aktif
+```
+
 <b> Update aiv1.4</b>
 penambahan rincian isi path pada tools filemanager
 dan save scrolling cache pada editor text tradisional
