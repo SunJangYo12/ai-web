@@ -104,10 +104,9 @@ function procOpenPdf(name)
         if (this.responseText !== "" && this.readyState == 4) 
         {
             document.title = "sukses";
-            
-            if (confirm('Open Image?')) {
+            if (confirm('Open PDF?')) {
                 window.open(
-                    'download.php?id=pdf:thumbs/open.pdf',
+                    'pdfview',
                     '_blank'
                 );
             } 

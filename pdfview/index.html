@@ -186,8 +186,8 @@ dlog('User agent  : ' + navigator.userAgent);
 <!-- 3) Aplikasi -->
 <script>
 // ===== Konfigurasi =====
-//var PDF_URL = 'tes.pdf';     // URL yang disajikan Apache untuk /tmp/tes.pdf
-var PDF_URL = 'paper.pdf';     // URL yang disajikan Apache untuk /tmp/tes.pdf
+var params = new URLSearchParams(location.search);
+var PDF_URL = "../thumbs/open.pdf"
 var MAX_SCALE = 2.5;          // batas zoom otomatis
 var MAX_WIDTH = 1000;         // lebar maksimum halaman di desktop (px)
 var MAX_CANVAS_PIXELS = 16000000; // batas piksel canvas (iOS Safari gagal jika lebih besar)
@@ -257,6 +257,7 @@ if (typeof PDFJS === 'undefined') {
 
   var t0 = Date.now();
   dlog('Memuat dokumen: ' + PDF_URL);
+
   PDFJS.getDocument(PDF_URL, null, null, function (p) {
     if (p && p.total) dlog('Unduh: ' + p.loaded + ' / ' + p.total + ' byte');
   }).then(function (pdf) {
