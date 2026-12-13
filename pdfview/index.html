@@ -20,11 +20,46 @@
     text-align: center; color: #bbb; font-size: 18px; pointer-events: none;
   }
 
-  .para {
-    position: absolute; cursor: pointer; border-radius: 2px;
-    -webkit-tap-highlight-color: rgba(255,235,59,.4);
-  }
-  .para:hover, .para.active { background: rgba(255,235,59,.28); }
+    .para {
+        position: absolute;
+        box-sizing: border-box;
+        cursor: pointer;
+        margin: 0;
+        padding: 0;
+        background: transparent;
+        overflow: hidden;
+    }
+
+    .para.active {
+        background: #fff;
+        z-index: 10;
+        border: 1px solid #ddd;
+        box-shadow: 0 1px 4px rgba(0,0,0,.2);
+    }
+
+    .para .translated {
+        position: absolute;
+        inset: 0;
+        box-sizing: border-box;
+
+        overflow-y: auto;
+        overflow-x: hidden;
+
+        padding: 2px;
+
+        background: #fff;
+        color: #222;
+
+        font-family: sans-serif;
+        font-size: 12px;
+        line-height: 1.4;
+
+        white-space: normal;
+        overflow-wrap: break-word;
+
+        -webkit-overflow-scrolling: touch;
+    }
+
   /* perangkat sentuh tidak punya hover: beri tanda tipis supaya area ketuk terlihat */
   @media (hover: none) {
     .para { background: rgba(255,235,59,.12); outline: 1px dashed rgba(200,160,0,.35); }
@@ -464,23 +499,36 @@ function buildOverlays(textContent, viewport, container) {
     d.style.left = p.x1 + 'px';
     d.style.top = p.y1 + 'px';
     d.style.width = (p.x2 - p.x1) + 'px';
-    d.style.height = (p.y2 - p.y1 + 4) + 'px';
+    d.style.height = (p.y2 - p.y1) + 'px';
     d.onclick = function () {
-      var prev = document.querySelector('.para.active');
-      if (prev) prev.classList.remove('active');
-      d.classList.add('active');
-      dlog('Terjemahkan (' + p.text.length + ' huruf): ' + p.text.slice(0, 60) + (p.text.length > 60 ? '...' : ''));
-      var b = showBubble(d, 'Menerjemahkan…');
-      translate(p.text).then(function (t) {
-        b.textContent = t;
-        placeBubble(b, d);
-      }).catch(function (err) {
-        b.className = 'bubble err';
-        b.textContent = 'Gagal menerjemahkan: ' + (err && err.message ? err.message : err);
-        placeBubble(b, d);
-        dlog('translate() gagal: ' + (err && err.message ? err.message : err), 'e');
-      });
+        var prev = document.querySelector('.para.active');
+
+        if (prev && prev !== d) {
+            prev.classList.remove('active');
+
+            var old = prev.querySelector('.translated');
+            if (old) old.remove();
+        }
+
+        if (d.querySelector('.translated')) return;
+
+        d.classList.add('active');
+
+        var translated = document.createElement('div');
+        translated.className = 'translated';
+
+        translated.textContent = 'Menerjemahkan...';
+
+        d.appendChild(translated);
+
+        translate(p.text).then(function (t) {
+            translated.textContent = t;
+            translated.scrollTop = 0;
+        }).catch(function (err) {
+            translated.textContent = 'Gagal menerjemahkan: ' + err.message;
+        });
     };
+
     container.appendChild(d);
   });
   return paras.length;
