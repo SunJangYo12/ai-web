@@ -51,7 +51,7 @@
         color: #222;
 
         font-family: sans-serif;
-        font-size: 12px;
+        font-size: 10px;
         line-height: 1.4;
 
         white-space: normal;
@@ -98,6 +98,20 @@
     background: rgba(0,0,0,.9); color: #cfd8dc; font: 11px/1.45 monospace;
     white-space: pre-wrap; word-break: break-word;
   }
+
+    #exportBtn {
+        position: fixed;
+        top: 8px;
+        right: 85px;
+        z-index: 100;
+        padding: 6px 10px;
+        font-size: 12px;
+        border: 0;
+        border-radius: 14px;
+        background: #323639;
+        color: #fff;
+        opacity: .9;
+    }
   #dbg .e { color: #ff8a80; }
   #dbg .w { color: #ffd54f; }
   #dbg .ok { color: #a5d6a7; }
@@ -107,6 +121,7 @@
 
 <button id="pageInd" type="button">Halaman -</button>
 <button id="dbgBtn" type="button">debug</button>
+<button id="exportBtn" type="button">Export TXT</button>
 <pre id="dbg"></pre>
 <div id="err"></div>
 
@@ -465,6 +480,102 @@ window.addEventListener('resize', function () {
     window.scrollTo(0, ns.wrap.offsetTop + frac * ns.wrap.offsetHeight);
   }, 250);
 });
+
+
+function extractParagraphs(textContent, viewport) {
+    var items = textContent.items.filter(function (i) {
+        return i.str.trim();
+    }).map(function (i) {
+        var p = viewport.convertToViewportPoint(
+            i.transform[4],
+            i.transform[5]
+        );
+        var size = Math.abs(i.transform[3]) * viewport.scale;
+
+        return {
+            str: i.str,
+            x: p[0],
+            y: p[1],
+            w: i.width * viewport.scale,
+            size: size
+        };
+    });
+
+    var paras = [];
+    var cur = null;
+    items.forEach(function (it) {
+        var gap = cur ? it.y - cur.lastY : 0;
+        var sameLine = cur && Math.abs(gap) < it.size * 0.5;
+        var nextLine = cur && gap > 0 && gap < it.size * 1.6;
+
+        if (cur && (sameLine || nextLine)) {
+            cur.text += (sameLine ? '' : ' ') + it.str;
+            cur.x1 = Math.min(cur.x1, it.x);
+            cur.x2 = Math.max(cur.x2, it.x + it.w);
+            cur.y2 = it.y;
+            cur.lastY = it.y;
+        }
+        else {
+            cur = {
+                text: it.str,
+                x1: it.x,
+                x2: it.x + it.w,
+                y1: it.y - it.size,
+                y2: it.y,
+                lastY: it.y
+            };
+            paras.push(cur);
+        }
+    });
+    return paras;
+}
+
+function exportAllText() {
+    var btn = document.getElementById('exportBtn');
+    btn.disabled = true;
+    btn.textContent = 'Export...';
+
+    Promise.all(state.pages.map(function (st) {
+        return st.page.getTextContent().then(function (content) {
+            var paragraphs = extractParagraphs(
+                content,
+                st.viewport
+            );
+            return {
+                number: st.num,
+                blocks: paragraphs.map(function (p) {
+                    return p.text;
+                })
+            };
+        });
+    })).then(function (pages) {
+        return fetch('export.php', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                filename: PDF_URL.split('/').pop().split('?')[0],
+                pages: pages
+            })
+        });
+    }).then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+    }).then(function (result) {
+        if (!result.success) {
+            throw new Error(result.error || 'Export gagal');
+        }
+        alert('Berhasil disimpan ke folder: ' + result.folder);
+    }).catch(function (err) {
+        alert('Export gagal: ' + err.message);
+    }).then(function () {
+        btn.disabled = false;
+        btn.textContent = 'Export TXT';
+    });
+}
+document.getElementById('exportBtn').onclick = exportAllText;
+
 
 // ---- Overlay paragraf (algoritma Anda, diganti ke class CSS agar ramah sentuh) ----
 // Mengembalikan jumlah paragraf yang dibuat.
