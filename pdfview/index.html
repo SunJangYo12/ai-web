@@ -20,51 +20,20 @@
     text-align: center; color: #bbb; font-size: 18px; pointer-events: none;
   }
 
-    .para {
-        position: absolute;
-        box-sizing: border-box;
-        cursor: pointer;
-        margin: 0;
-        padding: 0;
-        background: transparent;
-        overflow: hidden;
-    }
-
-    .para.active {
-        background: #fff;
-        z-index: 10;
-        border: 1px solid #ddd;
-        box-shadow: 0 1px 4px rgba(0,0,0,.2);
-    }
-
-    .para .translated {
-        position: absolute;
-        inset: 0;
-        box-sizing: border-box;
-
-        overflow-y: auto;
-        overflow-x: hidden;
-
-        padding: 2px;
-
-        background: #fff;
-        color: #222;
-
-        font-family: sans-serif;
-        font-size: 10px;
-        line-height: 1.4;
-
-        white-space: normal;
-        overflow-wrap: break-word;
-
-        -webkit-overflow-scrolling: touch;
-    }
-
+  .para {
+    position: absolute; cursor: pointer; border-radius: 2px;
+    -webkit-tap-highlight-color: rgba(255,235,59,.4);
+  }
+  .para:hover, .para.hov, .para.active { background: rgba(255,235,59,.28); }
   /* perangkat sentuh tidak punya hover: beri tanda tipis supaya area ketuk terlihat */
   @media (hover: none) {
     .para { background: rgba(255,235,59,.12); outline: 1px dashed rgba(200,160,0,.35); }
     .para.active { background: rgba(255,235,59,.35); }
   }
+
+  /* mode ?blocks=1 : tampilkan hasil deteksi kolom (biru) dan paragraf (merah) */
+  .blk { position: absolute; border: 1px dashed #1e88e5; background: rgba(30,136,229,.05); pointer-events: none; }
+  .showblk .para { outline: 1px solid rgba(229,57,53,.8); }
 
   .bubble {
     position: absolute; z-index: 20; box-sizing: border-box; padding: 8px 10px;
@@ -98,34 +67,83 @@
     background: rgba(0,0,0,.9); color: #cfd8dc; font: 11px/1.45 monospace;
     white-space: pre-wrap; word-break: break-word;
   }
-
-    #exportBtn {
-        position: fixed;
-        top: 8px;
-        right: 85px;
-        z-index: 100;
-        padding: 6px 10px;
-        font-size: 12px;
-        border: 0;
-        border-radius: 14px;
-        background: #323639;
-        color: #fff;
-        opacity: .9;
-    }
   #dbg .e { color: #ff8a80; }
   #dbg .w { color: #ffd54f; }
   #dbg .ok { color: #a5d6a7; }
+
+  /* ===== editor overlay manual ===== */
+  body { padding-bottom: 110px; }
+  .mblk { display: none; position: absolute; box-sizing: border-box; z-index: 5;
+          border: 2px solid #2e7d32; background: rgba(76,175,80,.16); --hs: 14px; }
+  body.manual .mblk { display: block; }
+  body.manual .para { display: none; }               /* mode manual: overlay otomatis disembunyikan */
+  .mblk.sel { border-color: #e65100; background: rgba(255,152,0,.2); }
+  .mblk.empty { border-style: dashed; border-color: #c62828; background: rgba(198,40,40,.12); }
+  .mblk .lbl { position: absolute; left: 0; top: 0; background: #2e7d32; color: #fff; font: 700 11px/1 sans-serif;
+               padding: 3px 5px; border-bottom-right-radius: 4px; pointer-events: none; }
+  .mblk.sel .lbl { background: #e65100; }
+  .mblk.empty .lbl { background: #c62828; }
+  .mblk .del, .mblk .hd { display: none; }
+  body.editing .mblk { cursor: move; touch-action: none; }
+  body.editing .mblk.sel .del { display: block; position: absolute; right: 0; top: 0; width: 24px; height: 24px; border: 0;
+               background: #c62828; color: #fff; font: 700 16px/1 sans-serif; padding: 0; cursor: pointer; touch-action: none; }
+  body.editing .mblk.sel .hd { display: block; position: absolute; width: var(--hs); height: var(--hs); box-sizing: border-box;
+               background: #fff; border: 2px solid #e65100; touch-action: none; }
+  @media (pointer: coarse) { .mblk { --hs: 24px; } }
+  .hd[data-h="nw"] { left: calc(var(--hs) / -2); top: calc(var(--hs) / -2); cursor: nwse-resize; }
+  .hd[data-h="n"]  { left: calc(50% - var(--hs) / 2); top: calc(var(--hs) / -2); cursor: ns-resize; }
+  .hd[data-h="ne"] { right: calc(var(--hs) / -2); top: calc(var(--hs) / -2); cursor: nesw-resize; }
+  .hd[data-h="e"]  { right: calc(var(--hs) / -2); top: calc(50% - var(--hs) / 2); cursor: ew-resize; }
+  .hd[data-h="se"] { right: calc(var(--hs) / -2); bottom: calc(var(--hs) / -2); cursor: nwse-resize; }
+  .hd[data-h="s"]  { left: calc(50% - var(--hs) / 2); bottom: calc(var(--hs) / -2); cursor: ns-resize; }
+  .hd[data-h="sw"] { left: calc(var(--hs) / -2); bottom: calc(var(--hs) / -2); cursor: nesw-resize; }
+  .hd[data-h="w"]  { left: calc(var(--hs) / -2); top: calc(50% - var(--hs) / 2); cursor: ew-resize; }
+  .rb { position: absolute; border: 2px dashed #1e88e5; background: rgba(30,136,229,.15); z-index: 6; pointer-events: none; }
+  body.drawing .page-wrap { cursor: crosshair; touch-action: none; }
+  body.drawing .mblk { pointer-events: none; }
+
+  #bar { position: fixed; left: 50%; bottom: 8px; transform: translateX(-50%); z-index: 101; display: flex; flex-wrap: wrap;
+         gap: 6px; justify-content: center; max-width: 96vw; padding: 6px; background: rgba(50,54,57,.94); border-radius: 12px; }
+  #bar button { font-size: 13px; padding: 8px 11px; border: 0; border-radius: 8px; background: #e0e0e0; color: #222; cursor: pointer; }
+  #bar button.on { background: #ffb300; font-weight: 700; }
+  /* panel terjemahan: menutupi paragraf persis di posisi & ukuran aslinya; isi bisa di-scroll */
+  .tpanel { position: absolute; box-sizing: border-box; z-index: 8; overflow: hidden; background: #fffdf0; color: #1b1b1b;
+            border: 1px solid #f9a825; border-radius: 3px; line-height: 1.2;
+            font-family: "Times New Roman", Times, Georgia, serif; }
+  .tpanel .tp-body { position: absolute; left: 0; top: 0; right: 0; bottom: 0; overflow-y: auto; overflow-x: hidden;
+                     padding: 2px 22px 2px 4px; white-space: pre-wrap; overflow-wrap: anywhere; touch-action: pan-y;
+                     -webkit-overflow-scrolling: touch; scrollbar-width: thin; }
+  .tpanel .tp-x { position: absolute; right: 2px; top: 2px; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 10px;
+                  background: rgba(0,0,0,.45); color: #fff; font: 700 14px/1 sans-serif; cursor: pointer; z-index: 1; }
+  .tpanel.pending .tp-body { color: #888; font-style: italic; }
+  .tpanel.err { background: #ffebee; border-color: #c62828; }
+  .tpanel.err .tp-body { color: #b71c1c; }
+  body.reading .mblk { background: transparent; border: 1px dotted rgba(46,125,50,.5); }
+  body.reading .mblk .lbl { display: none; }
+  #bar button:disabled { opacity: .4; cursor: not-allowed; }
+  #toast { position: fixed; left: 50%; top: 46px; transform: translateX(-50%); z-index: 102; max-width: 92vw; padding: 8px 14px;
+           border-radius: 8px; background: rgba(33,33,33,.95); color: #fff; font-size: 13px; display: none; text-align: center; }
 </style>
 </head>
 <body>
 
 <button id="pageInd" type="button">Halaman -</button>
 <button id="dbgBtn" type="button">debug</button>
-<button id="exportBtn" type="button">Export TXT</button>
 <pre id="dbg"></pre>
 <div id="err"></div>
 
 <div id="pages"></div>
+
+<div id="toast"></div>
+<div id="bar">
+  <button id="bManual" type="button">Manual: off</button>
+  <button id="bAdd" type="button">+ Overlay</button>
+  <button id="bEdit" type="button">&#9998; Edit: off</button>
+  <button id="bRead" type="button" disabled>&#128214; Baca: off</button>
+  <button id="bAuto" type="button">Auto &rarr; blok</button>
+  <button id="bSave" type="button">&#128190; Simpan</button>
+  <button id="bDl" type="button">&#11015; .txt</button>
+</div>
 
 <!-- 1) Debug logger: dimuat PERTAMA supaya error dari script lain ikut tertangkap -->
 <script>
@@ -183,14 +201,315 @@ dlog('User agent  : ' + navigator.userAgent);
 <!-- 2) pdf.js 1.2.109 (taruh pdf.js dan pdf.worker.js di folder yang sama dengan file ini) -->
 <script src="pdf.js" onerror="dlog('Gagal memuat pdf.js (404/blokir). Cek file pdf.js ada di folder yang sama.', 'e')"></script>
 
-<!-- 3) Aplikasi -->
+<!-- 3) Deteksi kolom & paragraf (tidak bergantung pada DOM, jadi mudah diuji) -->
+<script>
+// <<<PARA_DETECT
+// Cara kerja:
+//  1. XY-cut: ruang kosong horizontal memisahkan region (judul / isi / caption),
+//     ruang kosong vertikal memisahkan kolom. Hasilnya blok dalam urutan baca (kolom kiri dulu, lalu kanan).
+//  2. Tiap blok -> baris -> paragraf. Awal paragraf dikenali dari jarak antarbaris, ukuran font,
+//     indentasi baris pertama, baris sebelumnya yang pendek (teks rata kiri-kanan), dan penanda daftar.
+//  3. Paragraf yang terputus di dasar kolom lalu lanjut di kolom berikutnya disambung jadi satu.
+var PARA_CFG = {
+  vGutter: 0.9,   // lebar minimum celah kolom (x ukuran font)
+  hGap: 0.6,      // celah vertikal minimum antar region, di atas jarak baris normal (x ukuran font)
+  spacing: 1.15,  // paragraf baru bila jarak baris > spacing x jarak baris normal
+  indent: 0.6,    // indentasi baris pertama paragraf (x ukuran font)
+  shortLine: 2.5  // baris sebelumnya berhenti sependek ini dari tepi kanan => akhir paragraf (x ukuran font)
+};
+
+var LETTER_G;
+try { LETTER_G = new RegExp('\\p{L}', 'gu'); } catch (e) { LETTER_G = /[A-Za-z\u00C0-\uFFFF]/g; }
+var LIST_RE = /^\s*(\[\d{1,3}\]|\(\d{1,3}\)|\d{1,3}[.)]|[\u2022\u25E6\u25AA\u00B7\u2013\u2014-])\s/;
+var END_RE = /[.!?:;\u2026\u3002\uFF01\uFF1F][\u201D\u2019"')\]]*$/;
+
+function median(a) {
+  if (!a.length) return 0;
+  var s = a.slice().sort(function (x, y) { return x - y; }), m = s.length >> 1;
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+}
+
+function joinText(a, b) {
+  // sambung kata yang terpotong tanda hubung di akhir baris
+  if (/[A-Za-z\u00C0-\uFFFF]-$/.test(a) && /^[a-z\u00DF-\u00FF]/.test(b)) return a.slice(0, -1) + b;
+  return a + ' ' + b;
+}
+
+// Perkiraan jarak baris normal (rasio terhadap ukuran font) dari item terdekat di bawahnya
+function estimatePitchRatio(items) {
+  var s = items.slice().sort(function (a, b) { return a.y - b.y; }), ratios = [];
+  for (var i = 0; i < s.length; i++) {
+    var a = s[i];
+    for (var j = i + 1; j < s.length; j++) {
+      var b = s[j], d = b.y - a.y;
+      if (d > 3 * a.size) break;
+      if (d < 0.8 * a.size) continue;
+      var ov = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+      if (ov < 0.3 * Math.min(a.w, b.w)) continue;
+      ratios.push(d / a.size);
+      break;
+    }
+  }
+  return ratios.length >= 5 ? median(ratios) : 1.2;
+}
+
+// Cari celah (tak tertutup item mana pun) terlebar pada sumbu 'x' atau 'y'
+function findGap(items, axis, minGap) {
+  var iv = items.map(function (it) {
+    return axis === 'x' ? [it.x, it.x + it.w] : [it.y - it.size, it.y + 0.2 * it.size];
+  }).sort(function (a, b) { return a[0] - b[0]; });
+  var best = null, end = iv[0][1];
+  for (var i = 1; i < iv.length; i++) {
+    var g = iv[i][0] - end;
+    if (g >= minGap && (!best || g > best.size)) best = { pos: end + g / 2, size: g };
+    if (iv[i][1] > end) end = iv[i][1];
+  }
+  return best;
+}
+
+// Potong rekursif; hasil `out` berurutan sebagai urutan baca
+function xyCut(items, minV, minH, out, depth) {
+  if (items.length < 2 || depth > 300) { if (items.length) out.push(items); return; }
+  var a = [], b = [];
+  var g = findGap(items, 'y', minH);
+  if (g) {
+    items.forEach(function (it) { ((it.y - it.size * 0.4) < g.pos ? a : b).push(it); });
+  } else {
+    g = findGap(items, 'x', minV);
+    if (g) items.forEach(function (it) { ((it.x + it.w / 2) < g.pos ? a : b).push(it); });
+  }
+  if (!g || !a.length || !b.length) { out.push(items); return; }
+  xyCut(a, minV, minH, out, depth + 1);
+  xyCut(b, minV, minH, out, depth + 1);
+}
+
+// Item -> baris. Item kecil (superscript, subscript, penanda catatan kaki) dilekatkan ke baris yang
+// ada di sebelahnya, bukan dijadikan baris sendiri (kalau tidak, paragraf terpotong di situ).
+function buildLines(items) {
+  var msz = median(items.map(function (i) { return i.size; }));
+  var normal = [], small = [];
+  items.forEach(function (it) { (it.size < 0.88 * msz ? small : normal).push(it); });
+  if (!normal.length) { normal = items; small = []; }
+
+  normal.sort(function (a, b) { return a.y - b.y || a.x - b.x; });
+  var lines = [];
+  normal.forEach(function (it) {
+    var ln = lines[lines.length - 1];
+    if (ln && Math.abs(it.y - ln.y) < 0.5 * Math.max(it.size, ln.size)) {
+      ln.items.push(it);
+      if (it.size > ln.size) { ln.size = it.size; ln.y = it.y; }
+    } else {
+      lines.push({ items: [it], y: it.y, size: it.size });
+    }
+  });
+
+  var orphan = false;
+  small.forEach(function (it) {
+    var best = null, bd = Infinity;
+    lines.forEach(function (ln) {
+      var dy = Math.abs(it.y - ln.y);
+      if (dy > 0.9 * ln.size || dy >= bd) return;
+      var mx1 = Infinity, mx2 = -Infinity;
+      ln.items.forEach(function (o) { mx1 = Math.min(mx1, o.x); mx2 = Math.max(mx2, o.x + o.w); });
+      if (it.x >= mx1 - ln.size && it.x <= mx2 + ln.size) { best = ln; bd = dy; }
+    });
+    if (best) { it.sup = true; best.items.push(it); }
+    else { lines.push({ items: [it], y: it.y, size: it.size }); orphan = true; }
+  });
+  if (orphan) lines.sort(function (a, b) { return a.y - b.y; });
+
+  lines.forEach(function (ln) {
+    ln.items.sort(function (a, b) { return a.x - b.x; });
+    var t = '', prev = null, x2 = -Infinity;
+    ln.items.forEach(function (it) {
+      if (prev) {
+        var gx = it.x - (prev.x + prev.w);
+        var space = gx > 0.12 * it.size && !/\s$/.test(t) && !/^\s/.test(it.str)
+                 && !/^[.,;:!?)\]}]/.test(it.str)                      // tanda baca menempel ke kata sebelumnya
+                 && !((it.sup || prev.sup) && gx < 0.5 * it.size);      // superscript menempel ke kata
+        if (space) t += ' ';
+      }
+      t += it.str; prev = it;
+      x2 = Math.max(x2, it.x + it.w);
+    });
+    ln.text = t.replace(/\s+/g, ' ').trim();
+    ln.x1 = ln.items[0].x;
+    ln.x2 = x2;
+  });
+  return lines;
+}
+
+// Satu blok (satu kolom) -> paragraf
+function splitBlock(lines, pitch, justified) {
+  var xs = lines.map(function (l) { return l.x2; }).sort(function (a, b) { return a - b; });
+  var right = xs[Math.min(xs.length - 1, Math.floor(xs.length * 0.9))];
+  var left = Math.min.apply(null, lines.map(function (l) { return l.x1; }));
+  var paras = [], cur = null;
+
+  lines.forEach(function (ln, i) {
+    var prev = lines[i - 1], brk = !prev;
+    if (prev) {
+      var sz = Math.max(prev.size, ln.size);
+      brk = (ln.y - prev.y) > sz * pitch * PARA_CFG.spacing                 // jarak antarbaris melebar
+         || Math.abs(prev.size - ln.size) / sz > 0.12                       // ukuran font berubah (judul bagian)
+         || (ln.x1 - prev.x1 > PARA_CFG.indent * ln.size && !LIST_RE.test(prev.text)) // baris pertama menjorok
+         || (justified && (right - prev.x2) > PARA_CFG.shortLine * prev.size)          // baris sebelumnya pendek
+         || LIST_RE.test(ln.text);                                          // penanda daftar / referensi / "1. Judul"
+    }
+    if (brk) { cur = { text: ln.text, lines: [ln], left: left, right: right }; paras.push(cur); }
+    else { cur.text = joinText(cur.text, ln.text); cur.lines.push(ln); }
+  });
+
+  paras.forEach(function (p) {
+    var f = p.lines[0], l = p.lines[p.lines.length - 1], x1 = Infinity, x2 = -Infinity;
+    p.lines.forEach(function (ln) { x1 = Math.min(x1, ln.x1); x2 = Math.max(x2, ln.x2); });
+    p.rects = [{ x1: x1, x2: x2, y1: f.y - f.size * 0.95, y2: l.y + l.size * 0.25 }];
+    p.first = f; p.last = l;
+  });
+  // kotak paragraf bertetangga yang agak tumpang tindih dibagi dua di tengah
+  for (var k = 0; k < paras.length - 1; k++) {
+    var r = paras[k].rects[0], n = paras[k + 1].rects[0];
+    if (r.y2 > n.y1) { var m = (r.y2 + n.y1) / 2; r.y2 = m; n.y1 = m; }
+  }
+  return paras;
+}
+
+// Apakah paragraf B (awal blok berikutnya) adalah lanjutan paragraf A (akhir blok sebelumnya)?
+function canMerge(A, B) {
+  if (END_RE.test(A.text)) return false;                                   // A sudah berakhir dengan titik dsb.
+  var c = B.text.charAt(0);
+  if (!(c !== c.toUpperCase() && c === c.toLowerCase())) return false;     // B harus mulai huruf kecil
+  if (Math.abs(A.last.size - B.first.size) / Math.max(A.last.size, B.first.size) > 0.12) return false;
+  if (A.right - A.last.x2 > 1.5 * A.last.size) return false;               // baris terakhir A harus penuh
+  if (B.first.x1 - B.left > PARA_CFG.indent * B.first.size) return false;  // B tidak menjorok
+  return true;
+}
+
+// textContent pdf.js -> item {str, x, y(baseline), w, size} dalam koordinat viewport yang diberikan
+function toItems(textContent, viewport) {
+  var sc = viewport.scale, items = [];
+  textContent.items.forEach(function (i) {
+    if (!i.str || !i.str.trim()) return;
+    var t = i.transform;
+    if (Math.abs(t[1]) > Math.abs(t[0])) return;                    // teks vertikal/miring (watermark arXiv, dsb.)
+    var size = Math.sqrt(t[2] * t[2] + t[3] * t[3]) * sc;
+    if (!(size > 1)) return;
+    var p = viewport.convertToViewportPoint(t[4], t[5]);
+    items.push({ str: i.str, x: p[0], y: p[1], w: i.width ? i.width * sc : i.str.length * size * 0.5, size: size });
+  });
+  return items;
+}
+
+function detectParagraphs(textContent, viewport) {
+  var items = toItems(textContent, viewport);
+  if (!items.length) return { paras: [], blocks: [], merged: 0 };
+
+  var medSize = median(items.map(function (i) { return i.size; }));
+  var pitch = estimatePitchRatio(items);
+  var intra = Math.max(0, (pitch - 1.2) * medSize);                 // celah normal antarbaris
+  var groups = [];
+  xyCut(items, PARA_CFG.vGutter * medSize, intra + PARA_CFG.hGap * medSize, groups, 0);
+
+  var blocks = groups.map(function (g) {
+    var b = { lines: buildLines(g), x1: Infinity, y1: Infinity, x2: -Infinity, y2: -Infinity };
+    g.forEach(function (it) {
+      b.x1 = Math.min(b.x1, it.x); b.x2 = Math.max(b.x2, it.x + it.w);
+      b.y1 = Math.min(b.y1, it.y - it.size); b.y2 = Math.max(b.y2, it.y + 0.2 * it.size);
+    });
+    return b;
+  });
+
+  // apakah teksnya rata kiri-kanan? (menentukan apakah "baris pendek" berarti akhir paragraf)
+  var full = 0, tot = 0;
+  blocks.forEach(function (b) {
+    if (b.lines.length < 4) return;
+    var r = Math.max.apply(null, b.lines.map(function (l) { return l.x2; }));
+    b.lines.forEach(function (l) { tot++; if (r - l.x2 < l.size) full++; });
+  });
+  var justified = tot ? (full / tot) >= 0.55 : true;
+
+  var out = [], merged = 0;
+  blocks.forEach(function (b) {
+    splitBlock(b.lines, pitch, justified).forEach(function (p, k) {
+      var A = out[out.length - 1];
+      if (k === 0 && A && canMerge(A, p)) {            // paragraf lanjut dari kolom/region sebelumnya
+        A.text = joinText(A.text, p.text);
+        A.rects = A.rects.concat(p.rects);
+        A.last = p.last; A.right = p.right;
+        merged++;
+      } else {
+        out.push(p);
+      }
+    });
+  });
+
+  // buang blok tanpa huruf (nomor halaman, nomor persamaan, dsb.)
+  out = out.filter(function (p) { return (p.text.match(LETTER_G) || []).length >= 2; });
+  return {
+    paras: out, merged: merged, justified: justified, pitch: pitch,
+    blocks: blocks.map(function (b) { return { x1: b.x1, y1: b.y1, x2: b.x2, y2: b.y2 }; })
+  };
+}
+
+// ---- Ekstraksi teks di dalam kotak buatan pengguna ----
+// r = {x1, y1, x2, y2} dalam koordinat yang sama dengan item.
+function itemsInRect(items, r) {
+  var out = [];
+  items.forEach(function (it) {
+    var top = it.y - it.size, bot = it.y + 0.2 * it.size;
+    if (Math.min(bot, r.y2) - Math.max(top, r.y1) < 0.5 * (bot - top)) return;   // baris kurang dari separuh di dalam kotak
+    var x2 = it.x + it.w;
+    if (x2 <= r.x1 || it.x >= r.x2) return;
+    if (it.x >= r.x1 - 0.5 && x2 <= r.x2 + 0.5) {                                // seluruhnya di dalam
+      out.push({ str: it.str, x: it.x, y: it.y, w: it.w, size: it.size });
+      return;
+    }
+    // item menembus tepi kotak: ambil kata yang pusatnya di dalam kotak (lebar huruf diperkirakan merata)
+    var n = it.str.length, re = /\S+/g, m, first = -1, last = -1;
+    while ((m = re.exec(it.str))) {
+      var cx = it.x + (m.index + m[0].length / 2) / n * it.w;
+      if (cx >= r.x1 && cx <= r.x2) { if (first < 0) first = m.index; last = m.index + m[0].length; }
+    }
+    if (first < 0) return;
+    out.push({ str: it.str.slice(first, last), x: it.x + first / n * it.w, y: it.y,
+               w: (last - first) / n * it.w, size: it.size });
+  });
+  return out;
+}
+
+// Teks di dalam kotak, urut baca (kolom kiri dulu), baris disambung jadi satu aliran.
+function blockText(items, r) {
+  var sel = itemsInRect(items, r);
+  if (!sel.length) return '';
+  var med = median(sel.map(function (i) { return i.size; }));
+  var pitch = estimatePitchRatio(sel);
+  var groups = [];
+  xyCut(sel, PARA_CFG.vGutter * med, Math.max(0, (pitch - 1.2) * med) + PARA_CFG.hGap * med, groups, 0);
+  return groups.map(function (g) {
+    var t = '';
+    buildLines(g).forEach(function (l) { t = t ? joinText(t, l.text) : l.text; });
+    return t;
+  }).join('\n');
+}
+
+// Ukuran font median teks di dalam kotak (satuan sama dengan item). 0 bila kosong.
+function blockFontSize(items, r) {
+  var sel = itemsInRect(items, r);
+  return sel.length ? median(sel.map(function (i) { return i.size; })) : 0;
+}
+// >>>PARA_DETECT
+</script>
+
+<!-- 4) Aplikasi -->
 <script>
 // ===== Konfigurasi =====
-var params = new URLSearchParams(location.search);
-var PDF_URL = "../thumbs/open.pdf"
+var PDF_URL = 'tes.pdf';     // URL yang disajikan Apache untuk /tmp/tes.pdf
 var MAX_SCALE = 2.5;          // batas zoom otomatis
 var MAX_WIDTH = 1000;         // lebar maksimum halaman di desktop (px)
 var MAX_CANVAS_PIXELS = 16000000; // batas piksel canvas (iOS Safari gagal jika lebih besar)
+// Tambahkan ?blocks=1 di URL untuk melihat hasil deteksi kolom (biru) dan paragraf (merah)
+var SHOW_BLOCKS = /[?&]blocks=1/.test(location.search);
+if (SHOW_BLOCKS) document.body.className = 'showblk';
 
 var pagesEl = document.getElementById('pages');
 var pageInd = document.getElementById('pageInd');
@@ -199,9 +518,6 @@ var state = {
   queue: [], busy: false, observer: null
 };
 var activeBubble = null;
-
-// Menyimpan posisi scroll setiap overlay
-var overlayScrollPositions = {};
 
 function explainError(err) {
   var name = err && err.name ? err.name : '';
@@ -257,7 +573,6 @@ if (typeof PDFJS === 'undefined') {
 
   var t0 = Date.now();
   dlog('Memuat dokumen: ' + PDF_URL);
-
   PDFJS.getDocument(PDF_URL, null, null, function (p) {
     if (p && p.total) dlog('Unduh: ' + p.loaded + ' / ' + p.total + ' byte');
   }).then(function (pdf) {
@@ -275,6 +590,7 @@ if (typeof PDFJS === 'undefined') {
                rendered: false, rendering: false, queued: false, visible: false, textP: null };
     });
     buildLayout();
+    if (typeof manualInit === 'function') manualInit();
   }).catch(function (err) {
     var ex = explainError(err);
     fatal(ex[0], (err && err.name ? err.name + ': ' : '') + (err && err.message ? err.message : err), ex[1]);
@@ -400,8 +716,12 @@ function renderPage(st) {
     var text = r[1];
     st.rendered = true;
     st.wrap.className = 'page-wrap done';
-    var n = buildOverlays(text, st.viewport, st.wrap, st.num);
-    dlog('Halaman ' + st.num + ' selesai (' + (Date.now() - t1) + ' ms): ' + text.items.length + ' item teks, ' + n + ' paragraf', 'ok');
+    var t2 = Date.now();
+    var info = buildOverlays(text, st.viewport, st.wrap);
+    if (typeof renderManual === 'function') renderManual(st);
+    dlog('Halaman ' + st.num + ' selesai (gambar ' + (t2 - t1) + ' ms, analisis teks ' + (Date.now() - t2) + ' ms): ' +
+         text.items.length + ' item, ' + info.blocks.length + ' blok/kolom, ' + info.paras.length + ' paragraf' +
+         (info.merged ? ', ' + info.merged + ' disambung lintas kolom' : ''), 'ok');
     if (!text.items.length) {
       dlog('Halaman ' + st.num + ' tidak punya teks (mungkin hasil scan). Overlay tidak muncul; butuh OCR.', 'w');
     }
@@ -423,7 +743,7 @@ function release(st) {
   st.canvas.style.width = st.viewport.width + 'px';
   st.canvas.style.height = st.viewport.height + 'px';
   if (activeBubble && st.wrap.contains(activeBubble)) activeBubble = null;
-  Array.prototype.slice.call(st.wrap.querySelectorAll('.para, .bubble')).forEach(function (n) { n.remove(); });
+  Array.prototype.slice.call(st.wrap.querySelectorAll('.para, .bubble, .blk, .mblk, .rb, .tpanel')).forEach(function (n) { n.remove(); });
   st.wrap.className = 'page-wrap';
   st.rendered = false;
 }
@@ -482,226 +802,69 @@ window.addEventListener('resize', function () {
   }, 250);
 });
 
+// ---- Overlay per paragraf ----
+// Satu paragraf bisa punya beberapa kotak (mis. terputus di dasar kolom lalu lanjut di kolom sebelah);
+// semua kotaknya menyala bersama dan menerjemahkan teks yang sama.
+// Mengembalikan hasil deteksi {paras, blocks, merged, ...}.
+function buildOverlays(textContent, viewport, container) {
+  var res = detectParagraphs(textContent, viewport);
 
-function extractParagraphs(textContent, viewport) {
-    var items = textContent.items.filter(function (i) {
-        return i.str.trim();
-    }).map(function (i) {
-        var p = viewport.convertToViewportPoint(
-            i.transform[4],
-            i.transform[5]
-        );
-        var size = Math.abs(i.transform[3]) * viewport.scale;
-
-        return {
-            str: i.str,
-            x: p[0],
-            y: p[1],
-            w: i.width * viewport.scale,
-            size: size
-        };
+  if (SHOW_BLOCKS) {
+    res.blocks.forEach(function (b) {
+      var d = document.createElement('div');
+      d.className = 'blk';
+      d.style.left = b.x1 + 'px'; d.style.top = b.y1 + 'px';
+      d.style.width = (b.x2 - b.x1) + 'px'; d.style.height = (b.y2 - b.y1) + 'px';
+      container.appendChild(d);
     });
+  }
 
-    var paras = [];
-    var cur = null;
-    items.forEach(function (it) {
-        var gap = cur ? it.y - cur.lastY : 0;
-        var sameLine = cur && Math.abs(gap) < it.size * 0.5;
-        var nextLine = cur && gap > 0 && gap < it.size * 1.6;
-
-        if (cur && (sameLine || nextLine)) {
-            cur.text += (sameLine ? '' : ' ') + it.str;
-            cur.x1 = Math.min(cur.x1, it.x);
-            cur.x2 = Math.max(cur.x2, it.x + it.w);
-            cur.y2 = it.y;
-            cur.lastY = it.y;
-        }
-        else {
-            cur = {
-                text: it.str,
-                x1: it.x,
-                x2: it.x + it.w,
-                y1: it.y - it.size,
-                y2: it.y,
-                lastY: it.y
-            };
-            paras.push(cur);
-        }
-    });
-    return paras;
-}
-
-function exportAllText() {
-    var btn = document.getElementById('exportBtn');
-    btn.disabled = true;
-    btn.textContent = 'Export...';
-
-    Promise.all(state.pages.map(function (st) {
-        return st.page.getTextContent().then(function (content) {
-            var paragraphs = extractParagraphs(
-                content,
-                st.viewport
-            );
-            return {
-                number: st.num,
-                blocks: paragraphs.map(function (p) {
-                    return p.text;
-                })
-            };
-        });
-    })).then(function (pages) {
-        return fetch('export.php', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-                filename: PDF_URL.split('/').pop().split('?')[0],
-                pages: pages
-            })
-        });
-    }).then(function (r) {
-        if (!r.ok) throw new Error('HTTP ' + r.status);
-        return r.json();
-    }).then(function (result) {
-        if (!result.success) {
-            throw new Error(result.error || 'Export gagal');
-        }
-        alert('Berhasil disimpan ke folder: ' + result.folder);
-    }).catch(function (err) {
-        alert('Export gagal: ' + err.message);
-    }).then(function () {
-        btn.disabled = false;
-        btn.textContent = 'Export TXT';
-    });
-}
-document.getElementById('exportBtn').onclick = exportAllText;
-
-
-// ---- Overlay paragraf (algoritma Anda, diganti ke class CSS agar ramah sentuh) ----
-// Mengembalikan jumlah paragraf yang dibuat.
-function buildOverlays(textContent, viewport, container, pageNo) {
-  // 1. item -> kotak di koordinat viewport
-  var items = textContent.items.filter(function (i) { return i.str.trim(); })
-    .map(function (i) {
-      var p = viewport.convertToViewportPoint(i.transform[4], i.transform[5]);
-      var size = Math.abs(i.transform[3]) * viewport.scale;
-      return { str: i.str, x: p[0], y: p[1], w: i.width * viewport.scale, size: size };
-    });
-
-  // 2. kelompokkan jadi paragraf: baris baru jika y turun wajar, paragraf baru jika gap besar
-  var paras = [], cur = null;
-  items.forEach(function (it) {
-    var gap = cur ? it.y - cur.lastY : 0;
-    var sameLine = cur && Math.abs(gap) < it.size * 0.5;
-    var nextLine = cur && gap > 0 && gap < it.size * 1.6;
-    if (cur && (sameLine || nextLine)) {
-      cur.text += (sameLine ? '' : ' ') + it.str;
-      cur.x1 = Math.min(cur.x1, it.x);
-      cur.x2 = Math.max(cur.x2, it.x + it.w);
-      cur.y2 = it.y;
-      cur.lastY = it.y;
-    } else {
-      cur = { text: it.str, x1: it.x, x2: it.x + it.w, y1: it.y - it.size, y2: it.y, lastY: it.y };
-      paras.push(cur);
+  res.paras.forEach(function (p) {
+    var els = [];
+    function setClass(cls, on) {
+      els.forEach(function (e) { e.classList[on ? 'add' : 'remove'](cls); });
     }
+    p.rects.forEach(function (r) {
+      var d = document.createElement('div');
+      d.className = 'para';
+      d.style.left = r.x1 + 'px';
+      d.style.top = r.y1 + 'px';
+      d.style.width = (r.x2 - r.x1) + 'px';
+      d.style.height = (r.y2 - r.y1) + 'px';
+      d.onmouseenter = function () { setClass('hov', true); };
+      d.onmouseleave = function () { setClass('hov', false); };
+      d.onclick = function () {
+        dlog('Terjemahkan (' + p.text.length + ' huruf): ' + p.text.slice(0, 60) + (p.text.length > 60 ? '...' : ''));
+        toggleAutoPanel(container._st, p, function (open) { setClass('active', open); });
+      };
+      els.push(d);
+      container.appendChild(d);
+    });
   });
-
-  // 3. overlay per paragraf
-  paras.forEach(function(p, index) {
-    var d = document.createElement('div');
-    d.className = 'para';
-    d.dataset.id = 'page-'+container.getAttribute('data-n')+'-para-'+index;
-
-    d.style.left = p.x1 + 'px';
-    d.style.top = p.y1 + 'px';
-    d.style.width = (p.x2 - p.x1) + 'px';
-    d.style.height = (p.y2 - p.y1) + 'px';
-
-    d.onclick = function () {
-        // Ambil overlay aktif sebelumnya
-        var prev = document.querySelector('.para.active');
-
-        if (prev && prev !== d) {
-            var oldTranslated = prev.querySelector('.translated');
-
-            // Simpan posisi scroll sebelum overlay dihilangkan
-            if (oldTranslated) {
-                overlayScrollPositions[prev.dataset.id] = oldTranslated.scrollTop;
-            }
-            // Hilangkan overlay sebelumnya
-            if (oldTranslated) {
-                oldTranslated.remove();
-            }
-            prev.classList.remove('active');
-        }
-
-        // Aktifkan blok yang baru diklik
-        d.classList.add('active');
-
-        var translated = document.createElement('div');
-        translated.className = 'translated';
-        translated.textContent = 'Menerjemahkan...';
-
-        d.appendChild(translated);
-
-        // Simpan posisi scroll setiap kali berubah
-        translated.addEventListener('scroll', function () {
-            overlayScrollPositions[d.dataset.id] =
-                translated.scrollTop;
-        }, { passive: true });
-
-        translate(pageNo, index+1).then(function (t) {
-            translated.textContent = t;
-
-            // Pulihkan posisi scroll sebelumnya
-            translated.scrollTop = overlayScrollPositions[d.dataset.id] || 0;
-
-        }).catch(function (err) {
-            translated.textContent = 'Gagal menerjemahkan: ' + err.message;
-        });
-    };
-
-    container.appendChild(d);
-  });
-  return paras.length;
+  return res;
 }
 
-function translate(pageNo, blockNo) {
-    return new Promise(function(resolve, reject) {
-        var xhr = new XMLHttpRequest();
-        var url = 'read-block.php?pdf=' +
-            'open.pdf' +
-            '&page=' + pageNo +
-            '&block=' + blockNo;
+function clearActive() {
+  Array.prototype.forEach.call(document.querySelectorAll('.para.active'), function (e) {
+    e.classList.remove('active');
+  });
+}
 
-        xhr.open('GET', url, true);
-        xhr.onload = function() {
-            if (xhr.status !== 200) {
-                reject(new Error('Block tidak ditemukan: HTTP ' + xhr.status));
-                return;
-            }
-
-            try {
-                var data = JSON.parse(xhr.responseText);
-
-                if (data.text_translate) {
-                    resolve(data.text_translate);
-                } else {
-                    resolve(data.text_original);
-                }
-
-            } catch (e) {
-                reject(e);
-            }
-        };
-
-        xhr.onerror = function() {
-            reject(new Error('Gagal membaca block'));
-        };
-
-        xhr.send();
-    });
+// ---- Bagian terjemahan ----
+// Sekarang masih placeholder. Ganti isi fetch dengan endpoint backend Anda
+// (jangan taruh API key di JavaScript browser).
+function translate(text) {
+  /*
+  return fetch('/translate.php', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text: text, target: 'id' })
+  }).then(function (r) {
+    if (!r.ok) throw new Error('Server terjemahan membalas HTTP ' + r.status);
+    return r.json();
+  }).then(function (j) { return j.translation; });
+  */
+  return Promise.resolve('[terjemahan contoh] ' + text);
 }
 
 function showBubble(anchor, text) {
@@ -713,7 +876,7 @@ function showBubble(anchor, text) {
   b.style.maxWidth = Math.min(360, container.clientWidth - 8) + 'px';
   b.onclick = function () {
     b.remove(); activeBubble = null;
-    anchor.classList.remove('active');
+    clearActive();
   };
   container.appendChild(b);
   activeBubble = b;
@@ -721,7 +884,7 @@ function showBubble(anchor, text) {
   return b;
 }
 
-// Letakkan bubble di bawah paragraf, jaga agar tidak keluar dari halaman
+// Letakkan bubble di bawah kotak paragraf yang diketuk, jaga agar tidak keluar dari halaman
 function placeBubble(b, anchor) {
   var container = anchor.parentNode;
   var left = parseFloat(anchor.style.left);
@@ -734,6 +897,508 @@ function placeBubble(b, anchor) {
   }
   b.style.top = top + 'px';
 }
+</script>
+
+<!-- 5) Editor overlay manual: gambar / geser / ubah ukuran kotak, kelompokkan teks, simpan -->
+<script>
+// Kotak disimpan dalam koordinat halaman skala 1 (bukan piksel layar), jadi tetap benar saat zoom/rotasi.
+var manual = {};                       // nomor halaman -> [ {x1,y1,x2,y2, text, translation} ]
+var mode = { manual: false, edit: false, draw: false, read: false };
+var selBlock = null;                   // {num, b}
+var PDF_BASE = (PDF_URL.split('?')[0].split('/').pop() || 'dokumen.pdf');
+var OUT_DIR = PDF_BASE + '_translated';     // mis. tes.pdf_translated
+var SAVE_URL = 'save.php';                  // skrip server (lihat save.php)
+var LS_KEY = 'pdfblocks:' + PDF_URL;
+var MIN_PX = 14;
+
+function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+function r2(v) { return Math.round(v * 100) / 100; }
+
+var toastTimer = null;
+function toast(msg, ms) {
+  var t = document.getElementById('toast');
+  t.textContent = msg; t.style.display = 'block';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { t.style.display = 'none'; }, ms || 3500);
+}
+
+// ---- teks per halaman (koordinat skala 1, di-cache) ----
+function ensureText(st) { if (!st.textP) st.textP = st.page.getTextContent(); return st.textP; }
+function getUnitItems(st) {
+  if (!st.unitP) st.unitP = ensureText(st).then(function (tc) { return toItems(tc, st.base); });
+  return st.unitP;
+}
+function getBlockText(st, b) {
+  return getUnitItems(st).then(function (items) { b.text = blockText(items, b); b.fs = blockFontSize(items, b); b.ready = true; return b.text; });
+}
+function refreshText(st, b) {
+  return getBlockText(st, b).then(function () { updateBlockUI(st, b); }, function (e) {
+    dlog('Gagal membaca teks overlay: ' + (e && e.message ? e.message : e), 'e');
+  });
+}
+
+// ---- penyimpanan lokal / layout ----
+function layoutJSON() {
+  var o = {};
+  Object.keys(manual).forEach(function (k) {
+    if (!manual[k].length) return;
+    o[k] = manual[k].map(function (b) {
+      var x = { x1: r2(b.x1), y1: r2(b.y1), x2: r2(b.x2), y2: r2(b.y2) };
+      if (b.translation) x.translation = b.translation;
+      return x;
+    });
+  });
+  return o;
+}
+function persistLocal() { try { localStorage.setItem(LS_KEY, JSON.stringify(layoutJSON())); } catch (e) {} }
+function countBlocks() { var n = 0; Object.keys(manual).forEach(function (k) { n += manual[k].length; }); return n; }
+
+function loadLayout(obj) {
+  manual = {};
+  Object.keys(obj || {}).forEach(function (k) {
+    if (!state.pages[+k - 1] || !Array.isArray(obj[k])) return;
+    manual[k] = obj[k].filter(function (b) { return b && b.x2 > b.x1 && b.y2 > b.y1; }).map(function (b) {
+      return { x1: +b.x1, y1: +b.y1, x2: +b.x2, y2: +b.y2, text: '', ready: false, translation: b.translation };
+    });
+  });
+}
+function rerenderAll() { state.pages.forEach(function (st) { if (st.rendered) renderManual(st); }); }
+
+function manualInit() {
+  function apply(obj, src) {
+    loadLayout(obj);
+    var n = countBlocks();
+    dlog('Overlay manual dimuat dari ' + src + ': ' + n + ' blok', 'ok');
+    if (n) { mode.manual = true; applyMode(); }
+    rerenderAll();
+  }
+  fetch(OUT_DIR + '/layout.json', { cache: 'no-store' }).then(function (r) {
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return r.json();
+  }).then(function (o) { apply(o, 'server (' + OUT_DIR + '/layout.json)'); }).catch(function () {
+    try { var s = localStorage.getItem(LS_KEY); if (s) apply(JSON.parse(s), 'penyimpanan lokal browser'); } catch (e) {}
+  });
+}
+
+// ---- tampilan kotak ----
+function placeEl(st, b) {
+  var s = st.scale, el = b.el;
+  el.style.left = (b.x1 * s) + 'px'; el.style.top = (b.y1 * s) + 'px';
+  el.style.width = ((b.x2 - b.x1) * s) + 'px'; el.style.height = ((b.y2 - b.y1) * s) + 'px';
+}
+function updateBlockUI(st, b) {
+  var el = b.el;
+  if (!el || !el.isConnected) return;
+  var idx = (manual[st.num] || []).indexOf(b) + 1;
+  el.querySelector('.lbl').textContent = idx + (b.ready && !b.text ? ' (kosong)' : '');
+  el.classList.toggle('empty', !!(b.ready && !b.text));
+  el.classList.toggle('sel', !!(selBlock && selBlock.b === b));
+  el.title = b.text ? b.text.slice(0, 200) : '';
+}
+function renderManual(st) {
+  Array.prototype.forEach.call(st.wrap.querySelectorAll('.mblk, .tpanel'), function (n) { n.remove(); });
+  (manual[st.num] || []).forEach(function (b) { buildBlockEl(st, b); });
+}
+function buildBlockEl(st, b) {
+  var el = document.createElement('div');
+  el.className = 'mblk';
+  b.el = el;
+  var lbl = document.createElement('span'); lbl.className = 'lbl'; el.appendChild(lbl);
+  var del = document.createElement('button');
+  del.className = 'del'; del.type = 'button'; del.textContent = '×'; del.title = 'Hapus overlay';
+  del.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+  del.addEventListener('click', function (e) { e.stopPropagation(); deleteBlock(st.num, b); });
+  el.appendChild(del);
+  ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'].forEach(function (h) {
+    var d = document.createElement('i'); d.className = 'hd'; d.setAttribute('data-h', h); el.appendChild(d);
+  });
+  placeEl(st, b);
+  el.addEventListener('pointerdown', function (e) { onBlockDown(e, st, b); });
+  el.addEventListener('click', function (e) { onBlockClick(e, st, b); });
+  st.wrap.appendChild(el);
+  updateBlockUI(st, b);
+  if (!b.ready) refreshText(st, b);
+  b.panel = null;
+  if (mode.read) showBlockPanel(st, b);
+}
+
+function select(st, b) {
+  selBlock = { num: st.num, b: b };
+  Array.prototype.forEach.call(document.querySelectorAll('.mblk.sel'), function (n) { n.classList.remove('sel'); });
+  if (b.el) b.el.classList.add('sel');
+}
+function deleteBlock(num, b) {
+  var arr = manual[num] || [], i = arr.indexOf(b);
+  if (i < 0) return;
+  arr.splice(i, 1);
+  if (selBlock && selBlock.b === b) selBlock = null;
+  renderManual(state.pages[num - 1]);
+  persistLocal();
+}
+
+// ---- geser & ubah ukuran ----
+function onBlockDown(e, st, b) {
+  if (!mode.manual || !mode.edit || mode.draw) return;
+  if (e.button > 0) return;
+  e.preventDefault(); e.stopPropagation();
+  if (activeBubble) { activeBubble.remove(); activeBubble = null; }
+  select(st, b);
+  var h = e.target.getAttribute('data-h') || 'move';
+  var s = st.scale, el = b.el, sx = e.clientX, sy = e.clientY;
+  var l0 = b.x1 * s, t0 = b.y1 * s, w0 = (b.x2 - b.x1) * s, h0 = (b.y2 - b.y1) * s;
+  var W = st.wrap.clientWidth, H = st.wrap.clientHeight;
+  var cur = { l: l0, t: t0, r: l0 + w0, b: t0 + h0 };
+  function mv(ev) {
+    var dx = ev.clientX - sx, dy = ev.clientY - sy;
+    var l = l0, t = t0, r = l0 + w0, bt = t0 + h0;
+    if (h === 'move') {
+      dx = clamp(dx, -l0, W - (l0 + w0)); dy = clamp(dy, -t0, H - (t0 + h0));
+      l += dx; r += dx; t += dy; bt += dy;
+    } else {
+      if (h.indexOf('w') >= 0) l = clamp(l0 + dx, 0, r - MIN_PX);
+      if (h.indexOf('e') >= 0) r = clamp(r + dx, l + MIN_PX, W);
+      if (h.indexOf('n') >= 0) t = clamp(t0 + dy, 0, bt - MIN_PX);
+      if (h.indexOf('s') >= 0) bt = clamp(bt + dy, t + MIN_PX, H);
+    }
+    cur = { l: l, t: t, r: r, b: bt };
+    el.style.left = l + 'px'; el.style.top = t + 'px';
+    el.style.width = (r - l) + 'px'; el.style.height = (bt - t) + 'px';
+  }
+  function up() {
+    document.removeEventListener('pointermove', mv);
+    document.removeEventListener('pointerup', up);
+    document.removeEventListener('pointercancel', up);
+    b.x1 = cur.l / s; b.y1 = cur.t / s; b.x2 = cur.r / s; b.y2 = cur.b / s;
+    b.translation = undefined;                  // area berubah -> terjemahan lama tidak berlaku lagi
+    b.rev = (b.rev || 0) + 1;
+    b.ready = false;
+    refreshText(st, b);
+    persistLocal();
+  }
+  document.addEventListener('pointermove', mv);
+  document.addEventListener('pointerup', up);
+  document.addEventListener('pointercancel', up);
+}
+
+// ---- gambar overlay baru dengan drag di atas halaman ----
+document.getElementById('pages').addEventListener('pointerdown', function (e) {
+  if (!mode.manual) return;
+  var wrap = e.target.closest ? e.target.closest('.page-wrap') : null;
+  if (!mode.draw) {                               // ketuk area kosong -> batalkan pilihan
+    if (selBlock && !(e.target.closest && e.target.closest('.mblk'))) {
+      selBlock = null;
+      Array.prototype.forEach.call(document.querySelectorAll('.mblk.sel'), function (n) { n.classList.remove('sel'); });
+    }
+    return;
+  }
+  if (e.button > 0 || !wrap || !wrap._st) return;
+  e.preventDefault();
+  var st = wrap._st;
+  var box0 = wrap.getBoundingClientRect(), W = wrap.clientWidth, H = wrap.clientHeight;
+  var x0 = clamp(e.clientX - box0.left, 0, W), y0 = clamp(e.clientY - box0.top, 0, H);
+  var rb = document.createElement('div'); rb.className = 'rb'; wrap.appendChild(rb);
+  var r = { l: x0, t: y0, w: 0, h: 0 };
+  function upd(ev) {
+    var bx = wrap.getBoundingClientRect();
+    var x = clamp(ev.clientX - bx.left, 0, W), y = clamp(ev.clientY - bx.top, 0, H);
+    r = { l: Math.min(x0, x), t: Math.min(y0, y), w: Math.abs(x - x0), h: Math.abs(y - y0) };
+    rb.style.left = r.l + 'px'; rb.style.top = r.t + 'px'; rb.style.width = r.w + 'px'; rb.style.height = r.h + 'px';
+  }
+  function up() {
+    document.removeEventListener('pointermove', upd);
+    document.removeEventListener('pointerup', up);
+    document.removeEventListener('pointercancel', up);
+    rb.remove();
+    if (r.w < MIN_PX || r.h < MIN_PX) { toast('Kotak terlalu kecil, coba tarik lebih besar'); return; }
+    var s = st.scale;
+    var b = { x1: r.l / s, y1: r.t / s, x2: (r.l + r.w) / s, y2: (r.t + r.h) / s, text: '', ready: false };
+    (manual[st.num] = manual[st.num] || []).push(b);
+    mode.draw = false; mode.edit = true; applyMode();
+    renderManual(st);
+    select(st, b);
+    persistLocal();
+    toast('Overlay ' + manual[st.num].length + ' dibuat di halaman ' + st.num + ' (geser / tarik sudut untuk mengubah)');
+  }
+  document.addEventListener('pointermove', upd);
+  document.addEventListener('pointerup', up);
+  document.addEventListener('pointercancel', up);
+  upd(e);
+});
+
+// ---- panel terjemahan: menutupi paragraf persis di posisi & ukuran aslinya, isi bisa di-scroll ----
+var CANCELLED = { cancelled: true };
+var trCache = {}, trActive = 0, trWait = [], TR_PARALLEL = 2;
+
+function limited(fn) {                          // maksimum TR_PARALLEL permintaan terjemahan sekaligus
+  return new Promise(function (resolve, reject) {
+    function run() {
+      trActive++;
+      Promise.resolve().then(fn).then(resolve, reject).then(function () {
+        trActive--; var nx = trWait.shift(); if (nx) nx();
+      });
+    }
+    if (trActive < TR_PARALLEL) run(); else trWait.push(run);
+  });
+}
+function getTranslation(text, alive) {          // cache per teks; dibatalkan bila panelnya sudah hilang sebelum giliran
+  var hit = trCache[text];
+  if (hit) return hit;
+  var p = limited(function () {
+    if (alive && !alive()) return Promise.reject(CANCELLED);
+    return translate(text);
+  });
+  trCache[text] = p;
+  p.catch(function () { if (trCache[text] === p) delete trCache[text]; });
+  return p;
+}
+function translateInto(text, alive) {
+  return getTranslation(text, alive).catch(function (err) {
+    if (err === CANCELLED && alive()) return getTranslation(text, alive);   // dibatalkan oleh panel lain yang sudah hilang
+    throw err;
+  });
+}
+
+function panelFontPx(fsPx) { return clamp((fsPx || 12) * 0.95, 11, 28); }
+function makePanel(rc, fontPx, onClose) {
+  var el = document.createElement('div');
+  el.className = 'tpanel';
+  el.style.left = rc.l + 'px'; el.style.top = rc.t + 'px';
+  el.style.width = rc.w + 'px'; el.style.height = rc.h + 'px';
+  el._base = fontPx; el.style.fontSize = fontPx + 'px';
+  var body = document.createElement('div'); body.className = 'tp-body'; el.appendChild(body);
+  var x = document.createElement('button');
+  x.className = 'tp-x'; x.type = 'button'; x.textContent = '×'; x.title = 'Tutup (lihat teks asli)';
+  x.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+  x.addEventListener('click', function (e) { e.stopPropagation(); onClose(); });
+  el.appendChild(x);
+  el.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+  return el;
+}
+// Perkecil huruf (sampai 70% dari ukuran paragraf asli, minimal 9px) agar terjemahan muat di kotak yang sama;
+// kalau masih tidak muat, pakai ukuran terkecil itu dan sisanya bisa di-scroll.
+function fitPanel(pan) {
+  var body = pan.firstChild, hi = pan._base, lo = Math.max(9, hi * 0.7);
+  function over() { return body.scrollHeight > body.clientHeight + 1; }
+  pan.style.fontSize = hi + 'px';
+  if (!over() || hi <= lo) return;
+  pan.style.fontSize = lo + 'px';
+  if (over()) return;                                    // terkecil pun belum muat -> scroll
+  for (var i = 0; i < 7; i++) {                          // cari ukuran terbesar yang masih muat
+    var mid = (lo + hi) / 2;
+    pan.style.fontSize = mid + 'px';
+    if (over()) hi = mid; else lo = mid;
+  }
+  pan.style.fontSize = lo + 'px';
+}
+function fillPanel(pan, text, cls) {
+  pan.className = 'tpanel' + (cls ? ' ' + cls : '');
+  pan.firstChild.textContent = text;
+  if (cls) pan.style.fontSize = pan._base + 'px'; else fitPanel(pan);
+}
+function setPanelBase(pan, px) {
+  pan._base = px;
+  if (/pending|err/.test(pan.className)) pan.style.fontSize = px + 'px'; else fitPanel(pan);
+}
+
+function closePanels() {
+  Array.prototype.forEach.call(document.querySelectorAll('.tpanel'), function (n) { n.remove(); });
+  Object.keys(manual).forEach(function (k) { manual[k].forEach(function (b) { b.panel = null; }); });
+  Array.prototype.forEach.call(document.querySelectorAll('.para.active'), function (n) { n.classList.remove('active'); });
+}
+
+// -- overlay manual --
+function hideBlockPanel(b) { if (b.panel) { b.panel.remove(); b.panel = null; } }
+function showBlockPanel(st, b) {
+  hideBlockPanel(b);
+  var s = st.scale;
+  var pan = makePanel({ l: b.x1 * s, t: b.y1 * s, w: (b.x2 - b.x1) * s, h: (b.y2 - b.y1) * s },
+                      panelFontPx((b.fs || 0) * s), function () { hideBlockPanel(b); });
+  b.panel = pan;
+  st.wrap.appendChild(pan);
+  var alive = function () { return pan.isConnected; }, rev = b.rev || 0;
+  if (b.translation) {
+    fillPanel(pan, b.translation);
+    getBlockText(st, b).then(function () { if (alive()) setPanelBase(pan, panelFontPx((b.fs || 0) * st.scale)); });
+    return;
+  }
+  fillPanel(pan, 'Menerjemahkan…', 'pending');
+  getBlockText(st, b).then(function (text) {
+    if (!alive()) return;
+    setPanelBase(pan, panelFontPx((b.fs || 0) * st.scale));
+    updateBlockUI(st, b);
+    if (!text) {
+      if (mode.read) { hideBlockPanel(b); return; }          // mode baca: kotak kosong tidak perlu ditutup panel
+      fillPanel(pan, '(tidak ada teks di dalam overlay ini)', 'pending'); return;
+    }
+    return translateInto(text, alive).then(function (t) {
+      if ((b.rev || 0) === rev) { b.translation = t; persistLocal(); }
+      if (alive()) fillPanel(pan, t);
+    });
+  }).catch(function (err) {
+    if (err === CANCELLED) return;
+    var msg = err && err.message ? err.message : String(err);
+    if (alive()) fillPanel(pan, 'Gagal menerjemahkan: ' + msg + '\n(tutup dengan × lalu ketuk lagi untuk mencoba ulang)', 'err');
+    dlog('translate() gagal: ' + msg, 'e');
+  });
+}
+function onBlockClick(e, st, b) {
+  if (mode.edit || mode.draw) return;
+  if (b.panel && b.panel.isConnected) hideBlockPanel(b); else showBlockPanel(st, b);
+}
+
+// -- paragraf otomatis (mode Manual off) --
+function toggleAutoPanel(st, p, onState) {
+  if (p.panel && p.panel.isConnected) { p.panel.remove(); p.panel = null; onState(false); return; }
+  var r = p.rects.reduce(function (a, c) { return (c.x2 - c.x1) * (c.y2 - c.y1) > (a.x2 - a.x1) * (a.y2 - a.y1) ? c : a; });
+  var pan = makePanel({ l: r.x1, t: r.y1, w: r.x2 - r.x1, h: r.y2 - r.y1 }, panelFontPx(p.first.size),
+                      function () { pan.remove(); if (p.panel === pan) p.panel = null; onState(false); });
+  p.panel = pan;
+  st.wrap.appendChild(pan);
+  onState(true);
+  var alive = function () { return pan.isConnected; };
+  fillPanel(pan, 'Menerjemahkan…', 'pending');
+  translateInto(p.text, alive).then(function (t) { if (alive()) fillPanel(pan, t); }).catch(function (err) {
+    if (err === CANCELLED) return;
+    var msg = err && err.message ? err.message : String(err);
+    if (alive()) fillPanel(pan, 'Gagal menerjemahkan: ' + msg + '\n(tutup dengan × lalu ketuk lagi untuk mencoba ulang)', 'err');
+    dlog('translate() gagal: ' + msg, 'e');
+  });
+}
+
+// ---- salin dari deteksi otomatis sebagai titik awal ----
+function copyAuto() {
+  if (!state.pages.length) return;
+  var v = prompt('Salin dari deteksi otomatis menjadi overlay yang bisa diedit.\n' +
+                 'Ketik nomor halaman (1-' + state.pages.length + ') atau "semua".', String(currentPage()));
+  if (v === null) return;
+  var targets;
+  if (/^\s*semua\s*$/i.test(v)) targets = state.pages;
+  else { var n = parseInt(v, 10); if (!(n >= 1 && n <= state.pages.length)) { toast('Nomor halaman tidak valid'); return; } targets = [state.pages[n - 1]]; }
+  var has = targets.some(function (st) { return (manual[st.num] || []).length; });
+  if (has && !confirm('Overlay manual yang sudah ada di halaman tujuan akan diganti. Lanjut?')) return;
+  mode.manual = true; applyMode();
+  selBlock = null;
+  Promise.all(targets.map(function (st) {
+    return ensureText(st).then(function (tc) {
+      var res = detectParagraphs(tc, st.base);                     // st.base = skala 1 = koordinat satuan
+      manual[st.num] = [];
+      res.paras.forEach(function (p) {
+        p.rects.forEach(function (r) { manual[st.num].push({ x1: r.x1, y1: r.y1, x2: r.x2, y2: r.y2, text: '', ready: false }); });
+      });
+    });
+  })).then(function () {
+    rerenderAll(); persistLocal();
+    toast('Disalin: ' + countBlocks() + ' overlay. Aktifkan "Edit" untuk menggeser / mengubah ukuran.');
+  }, function (err) { dlog('Salin otomatis gagal: ' + (err && err.message ? err.message : err), 'e'); });
+}
+
+// ---- simpan: tes.pdf_translated/page1/blok1.txt dst. ----
+function buildFiles() {
+  var jobs = [];
+  state.pages.forEach(function (st) { (manual[st.num] || []).forEach(function (b) { jobs.push(getBlockText(st, b)); }); });
+  return Promise.all(jobs).then(function () {
+    var files = [], empty = 0;
+    Object.keys(manual).map(Number).sort(function (a, b) { return a - b; }).forEach(function (n) {
+      manual[n].forEach(function (b, i) {
+        var base = 'page' + n + '/blok' + (i + 1);
+        if (!b.text) empty++;
+        files.push({ path: base + '.txt', content: b.text || '' });
+        if (b.translation) files.push({ path: base + '.translated.txt', content: b.translation });
+      });
+    });
+    files.push({ path: 'layout.json', content: JSON.stringify(layoutJSON(), null, 1) });
+    files.empty = empty;
+    return files;
+  });
+}
+
+function downloadTxt() {
+  buildFiles().then(function (files) {
+    var blocks = files.filter(function (f) { return f.path !== 'layout.json'; });
+    if (!blocks.length) { toast('Belum ada overlay untuk disimpan'); return; }
+    var txt = blocks.map(function (f) {
+      return '=== ' + OUT_DIR + '/' + f.path.replace(/\.txt$/, '') + ' ===\n' + f.content + '\n';
+    }).join('\n');
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([txt], { type: 'text/plain;charset=utf-8' }));
+    a.download = OUT_DIR + '.txt';
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    toast('Diunduh: ' + OUT_DIR + '.txt (' + blocks.length + ' bagian)');
+  });
+}
+
+function saveServer() {
+  buildFiles().then(function (files) {
+    var nb = files.filter(function (f) { return /\/blok\d+\.txt$/.test(f.path); }).length;
+    if (!nb) { toast('Belum ada overlay untuk disimpan'); return; }
+    return fetch(SAVE_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                             body: JSON.stringify({ name: PDF_BASE, files: files }) })
+      .then(function (r) {
+        return r.text().then(function (t) {
+          var j;
+          try { j = JSON.parse(t); } catch (e) {
+            throw new Error('Balasan bukan JSON (HTTP ' + r.status + '). PHP belum aktif atau ' + SAVE_URL + ' tidak ada di folder ini? ' + t.slice(0, 60));
+          }
+          if (!r.ok || !j.ok) throw new Error(j.error || ('HTTP ' + r.status));
+          return j;
+        });
+      })
+      .then(function (j) {
+        dlog('Tersimpan di server: ' + j.dir + '/ (' + j.saved + ' berkas)', 'ok');
+        toast('Tersimpan: ' + j.dir + '/ (' + nb + ' blok)' + (files.empty ? ', ' + files.empty + ' blok kosong' : ''));
+      })
+      .catch(function (err) {
+        dlog('Simpan ke server gagal: ' + err.message, 'e');
+        if (confirm('Gagal menyimpan ke server:\n' + err.message + '\n\nUnduh sebagai satu berkas .txt saja?')) downloadTxt();
+      });
+  });
+}
+
+// ---- mode & tombol ----
+var lastManual = false;
+function applyMode() {
+  if (!mode.manual) { mode.edit = false; mode.draw = false; mode.read = false; }
+  if (mode.edit || mode.draw) mode.read = false;
+  var cl = document.body.classList;
+  cl.toggle('manual', mode.manual);
+  cl.toggle('editing', mode.manual && mode.edit);
+  cl.toggle('drawing', mode.manual && mode.draw);
+  cl.toggle('reading', mode.manual && mode.read);
+  if (mode.manual !== lastManual || mode.edit || mode.draw) closePanels();
+  lastManual = mode.manual;
+  function setBtn(id, on, label) { var b = document.getElementById(id); b.className = on ? 'on' : ''; b.textContent = label; }
+  setBtn('bManual', mode.manual, 'Manual: ' + (mode.manual ? 'ON' : 'off'));
+  setBtn('bAdd', mode.draw, mode.draw ? 'Tarik di halaman… (batal)' : '+ Overlay');
+  setBtn('bEdit', mode.edit, '✎ Edit: ' + (mode.edit ? 'ON' : 'off'));
+  setBtn('bRead', mode.read, '📖 Baca: ' + (mode.read ? 'ON' : 'off'));
+  document.getElementById('bRead').disabled = !mode.manual;
+}
+document.getElementById('bManual').onclick = function () { mode.manual = !mode.manual; applyMode(); };
+document.getElementById('bAdd').onclick = function () {
+  mode.manual = true; mode.read = false; mode.draw = !mode.draw; if (mode.draw) mode.edit = true; applyMode();
+  if (mode.draw) toast('Tarik (drag) di atas halaman untuk membuat kotak overlay');
+};
+document.getElementById('bEdit').onclick = function () {
+  mode.manual = true; mode.edit = !mode.edit; mode.draw = false; if (mode.edit) mode.read = false; applyMode();
+};
+document.getElementById('bRead').onclick = function () {
+  if (!mode.manual) return;
+  mode.read = !mode.read;
+  if (mode.read) { mode.edit = false; mode.draw = false; selBlock = null; }
+  applyMode(); closePanels(); rerenderAll();
+  toast(mode.read ? 'Mode baca: terjemahan menutupi tiap overlay. Ketuk × di panel untuk melihat teks aslinya.' : 'Mode baca dimatikan');
+};
+document.getElementById('bAuto').onclick = copyAuto;
+document.getElementById('bSave').onclick = saveServer;
+document.getElementById('bDl').onclick = downloadTxt;
+document.addEventListener('keydown', function (e) {
+  var tag = (e.target && e.target.tagName) || '';
+  if (/INPUT|TEXTAREA/.test(tag)) return;
+  if ((e.key === 'Delete' || e.key === 'Backspace') && selBlock && mode.edit) { e.preventDefault(); deleteBlock(selBlock.num, selBlock.b); }
+  if (e.key === 'Escape' && mode.draw) { mode.draw = false; applyMode(); }
+});
+applyMode();
 </script>
 </body>
 </html>
