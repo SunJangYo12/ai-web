@@ -3,7 +3,7 @@ import re
 import telnetlib
 import time
 
-HOST = "192.168.43.1"
+HOST = "192.168.0.101"
 PORT = 9090
 
 ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -46,6 +46,52 @@ def read_block(path):
     original_lines = []
     translate_lines = []
     mode = None
+    has_original = False
+
+    for line in lines:
+        if line.startswith("text_original="):
+            mode = "original"
+            has_original = True
+            original_lines.append(
+                line[len("text_original="):].rstrip("\n")
+            )
+
+        elif line.startswith("text_translate="):
+            mode = "translate"
+            translate_lines.append(
+                line[len("text_translate="):].rstrip("\n")
+            )
+
+        elif line.startswith("posisi_overlay="):
+            mode = None
+
+        elif mode == "original":
+            original_lines.append(line.rstrip("\n"))
+
+        elif mode == "translate":
+            translate_lines.append(line.rstrip("\n"))
+
+        elif not has_original:
+            # Format lama: isi file langsung merupakan teks original
+            original_lines.append(line.rstrip("\n"))
+
+    original = normalize_quotes(
+        strip_outer_quotes("\n".join(original_lines))
+    )
+
+    translate = strip_outer_quotes(
+        "\n".join(translate_lines)
+    )
+
+    return lines, original, translate
+
+def zread_block(path):
+    with open(path, "r", encoding="utf-8", errors="ignore") as f:
+        lines = f.readlines()
+
+    original_lines = []
+    translate_lines = []
+    mode = None
 
     for line in lines:
         if line.startswith("text_original="):
@@ -71,7 +117,32 @@ def read_block(path):
     return lines, original, translate
 
 
-def write_translation(path, lines, translation):
+def write_translation(path, lines, original, translation):
+    """
+    Tulis text_original dan text_translate.
+    Field posisi_overlay tetap dipertahankan.
+    """
+
+    def quote_text(text):
+        text = text.replace("\\", "\\\\")
+        text = text.replace('"', '\\"')
+        return '"' + text.replace("\n", "\\n") + '"'
+
+    output = [
+        "text_original=" + quote_text(original) + "\n",
+        "text_translate=" + quote_text(translation.strip()) + "\n"
+    ]
+
+    # Pertahankan posisi_overlay dari file lama
+    for line in lines:
+        if line.startswith("posisi_overlay="):
+            output.append(line)
+            break
+
+    with open(path, "w", encoding="utf-8") as f:
+        f.writelines(output)
+
+def zwrite_translation(path, lines, translation):
     """
     Ganti bagian text_translate=, bagian lain dibiarkan apa adanya.
     """
@@ -136,7 +207,7 @@ def find_blocks():
     blocks = []
     for folder, subfolders, files in os.walk(ROOT_DIR):
         for file in files:
-            if file.startswith("block") and file.endswith(".txt"):
+            if file.startswith("blok") and file.endswith(".txt"):
                 blocks.append(os.path.join(folder, file))
     blocks.sort(key=natural_key)
     return blocks
@@ -193,7 +264,7 @@ def main():
                 continue
 
             hasil = hasil.strip()
-            write_translation(path, lines, hasil)
+            write_translation(path, lines, original, hasil)
 
             print("  translated: %d chars" % len(hasil))
             translated += 1

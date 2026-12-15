@@ -862,9 +862,47 @@ function clearActive() {
 }
 
 // ---- Bagian terjemahan ----
+function translate(pageNo, blockNo) {
+    return new Promise(function(resolve, reject) {
+        var xhr = new XMLHttpRequest();
+
+        var url = 'read-block.php?pdf=' +
+            encodeURIComponent(PDF_BASE) +
+            '&page=' + encodeURIComponent(pageNo) +
+            '&block=' + encodeURIComponent(blockNo);
+
+        xhr.open('GET', url, true);
+
+        xhr.onload = function() {
+            if (xhr.status !== 200) {
+                reject(new Error('Block tidak ditemukan: HTTP ' + xhr.status));
+                return;
+            }
+
+            try {
+                var data = JSON.parse(xhr.responseText);
+
+                if (data.text_translate) {
+                    resolve(data.text_translate);
+                } else {
+                    resolve(data.text_original);
+                }
+            } catch (e) {
+                reject(e);
+            }
+        };
+
+        xhr.onerror = function() {
+            reject(new Error('Gagal membaca block'));
+        };
+
+        xhr.send();
+    });
+}
+
 // Sekarang masih placeholder. Ganti isi fetch dengan endpoint backend Anda
 // (jangan taruh API key di JavaScript browser).
-function translate(text) {
+function zztranslate(text) {
   /*
   return fetch('/translate.php', {
     method: 'POST',
@@ -1151,7 +1189,27 @@ function limited(fn) {                          // maksimum TR_PARALLEL perminta
     if (trActive < TR_PARALLEL) run(); else trWait.push(run);
   });
 }
-function getTranslation(text, alive) {          // cache per teks; dibatalkan bila panelnya sudah hilang sebelum giliran
+
+function getTranslation(pageNo, blockNo, alive) {
+    var key = pageNo + ':' + blockNo;
+    var hit = trCache[key];
+
+    if (hit) return hit;
+
+    var p = limited(function () {
+        if (alive && !alive()) return Promise.reject(CANCELLED);
+        return translate(pageNo, blockNo);
+    });
+
+    trCache[key] = p;
+
+    p.catch(function () {
+        if (trCache[key] === p) delete trCache[key];
+    });
+
+    return p;
+}
+function zgetTranslation(text, alive) {          // cache per teks; dibatalkan bila panelnya sudah hilang sebelum giliran
   var hit = trCache[text];
   if (hit) return hit;
   var p = limited(function () {
@@ -1162,7 +1220,16 @@ function getTranslation(text, alive) {          // cache per teks; dibatalkan bi
   p.catch(function () { if (trCache[text] === p) delete trCache[text]; });
   return p;
 }
-function translateInto(text, alive) {
+
+function translateInto(pageNo, blockNo, alive) {
+    return getTranslation(pageNo, blockNo, alive).catch(function (err) {
+        if (err === CANCELLED && alive()) {
+            return getTranslation(pageNo, blockNo, alive);
+        }
+        throw err;
+    });
+}
+function ztranslateInto(text, alive) {
   return getTranslation(text, alive).catch(function (err) {
     if (err === CANCELLED && alive()) return getTranslation(text, alive);   // dibatalkan oleh panel lain yang sudah hilang
     throw err;
@@ -1237,13 +1304,25 @@ function showBlockPanel(st, b) {
     if (!alive()) return;
     setPanelBase(pan, panelFontPx((b.fs || 0) * st.scale));
     updateBlockUI(st, b);
-    if (!text) {
+    /*if (!text) {
       if (mode.read) { hideBlockPanel(b); return; }          // mode baca: kotak kosong tidak perlu ditutup panel
       fillPanel(pan, '(tidak ada teks di dalam overlay ini)', 'pending'); return;
     }
     return translateInto(text, alive).then(function (t) {
       if ((b.rev || 0) === rev) { b.translation = t; persistLocal(); }
       if (alive()) fillPanel(pan, t);
+    });*/
+    var pageNo = st.num;
+    var blockNo = (manual[pageNo] || []).indexOf(b) + 1;
+    if (blockNo <= 0) {
+        throw new Error('Nomor blok tidak ditemukan');
+    }
+    return translateInto(pageNo, blockNo, alive).then(function (t) {
+        if ((b.rev || 0) === rev) {
+            b.translation = t;
+            persistLocal();
+        }
+        if (alive()) fillPanel(pan, t);
     });
   }).catch(function (err) {
     if (err === CANCELLED) return;
