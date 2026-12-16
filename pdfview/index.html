@@ -155,7 +155,7 @@
   <button id="bSave" type="button">&#128190; Simpan</button>
   <button id="bDl" type="button">&#11015; .txt</button>
 </div>
-<button id="bBarToggle" type="button">☰ Tools</button>
+<button id="bBarToggle" type="button">☰ Hide Tools</button>
 <!-- 1) Debug logger: dimuat PERTAMA supaya error dari script lain ikut tertangkap -->
 <script>
 var dbgEl = document.getElementById('dbg');
@@ -999,7 +999,31 @@ function layoutJSON() {
   });
   return o;
 }
-function persistLocal() { try { localStorage.setItem(LS_KEY, JSON.stringify(layoutJSON())); } catch (e) {} }
+var saveTimer = null, saveChain = Promise.resolve();
+var bolehSimpan = false;
+
+function kirimServer() {
+  return buildFiles().then(function (files) {
+    return fetch(SAVE_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                             body: JSON.stringify({ name: PDF_BASE, files: files }) });
+  }).then(function (r) {
+    return r.json().then(function (j) {
+      if (!r.ok || !j.ok) throw new Error(j.error || ('HTTP ' + r.status));
+      trCache = {};
+      dlog('Layout tersimpan otomatis di ' + j.dir, 'ok');
+    });
+  });
+}
+function persistLocal() {
+  if (!bolehSimpan) { dlog('Simpan otomatis dilewati: layout.json belum terbaca', 'w'); return; }
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(function () {
+    saveChain = saveChain.then(kirimServer).catch(function (err) {
+      dlog('Simpan otomatis gagal: ' + err.message, 'e');
+    });
+  }, 800);
+}
+
 function countBlocks() { var n = 0; Object.keys(manual).forEach(function (k) { n += manual[k].length; }); return n; }
 
 function loadLayout(obj) {
@@ -1014,18 +1038,19 @@ function loadLayout(obj) {
 function rerenderAll() { state.pages.forEach(function (st) { if (st.rendered) renderManual(st); }); }
 
 function manualInit() {
-  function apply(obj, src) {
-    loadLayout(obj);
-    var n = countBlocks();
-    dlog('Overlay manual dimuat dari ' + src + ': ' + n + ' blok', 'ok');
-    if (n) { mode.manual = true; applyMode(); }
-    rerenderAll();
-  }
-  fetch(OUT_DIR + '/layout.json', { cache: 'no-store' }).then(function (r) {
+  fetch(OUT_DIR + '/layout.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) {
+    if (r.status === 404) return {};
     if (!r.ok) throw new Error('HTTP ' + r.status);
     return r.json();
-  }).then(function (o) { apply(o, 'server (' + OUT_DIR + '/layout.json)'); }).catch(function () {
-    try { var s = localStorage.getItem(LS_KEY); if (s) apply(JSON.parse(s), 'penyimpanan lokal browser'); } catch (e) {}
+  }).then(function (o) {
+    loadLayout(o);
+    bolehSimpan = true;
+    var n = countBlocks();
+    dlog('Overlay dimuat dari ' + OUT_DIR + '/layout.json: ' + n + ' blok', 'ok');
+    if (n) { mode.manual = true; applyMode(); }
+    rerenderAll();
+  }).catch(function (err) {
+    dlog('layout.json tidak terbaca: ' + err.message, 'e');
   });
 }
 
