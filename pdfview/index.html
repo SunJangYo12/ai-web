@@ -10,7 +10,7 @@
 
   #pages { width: 100%; }
   .page-wrap {
-    position: relative; margin: 0 auto 8px auto; width: fit-content; max-width: 100%;
+    position: relative; margin: 0 auto 8px auto; width: fit-content;
     background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.5);
   }
   .page-wrap canvas { display: block; }
@@ -609,7 +609,7 @@ if (typeof PDFJS === 'undefined') {
 }
 
 // ---- Susunan halaman: kotak kosong berukuran tepat untuk semua halaman ----
-function buildLayout() {
+function buildLayout(keepWidth) {
   state.gen++;
   if (state.observer) state.observer.disconnect();
   state.queue = [];
@@ -617,7 +617,9 @@ function buildLayout() {
   activeBubble = null;
   pagesEl.innerHTML = '';
   state.lastWidth = document.documentElement.clientWidth;
-  var avail = Math.min(state.lastWidth - 8, MAX_WIDTH);
+  state.lastDpr = window.devicePixelRatio || 1;
+  var avail = keepWidth && state.avail ? state.avail : Math.min(state.lastWidth - 8, MAX_WIDTH);
+  state.avail = avail;
 
   state.pages.forEach(function (st) {
     st.scale = Math.min(MAX_SCALE, avail / st.base.width);   // pas lebar layar
@@ -802,12 +804,13 @@ var resizeTimer = null;
 window.addEventListener('resize', function () {
   clearTimeout(resizeTimer);
   resizeTimer = setTimeout(function () {
-    if (!state.pages.length || document.documentElement.clientWidth === state.lastWidth) return;
+    var zoomed = (window.devicePixelRatio || 1) !== state.lastDpr;
+    if (!state.pages.length || (!zoomed && document.documentElement.clientWidth === state.lastWidth)) return;
     var cur = currentPage();
     var st = state.pages[cur - 1];
     var frac = (window.pageYOffset - st.wrap.offsetTop) / st.wrap.offsetHeight;
     dlog('Lebar layar berubah -> susun ulang (halaman ' + cur + ')');
-    buildLayout();
+    buildLayout(zoomed);
     var ns = state.pages[cur - 1];
     window.scrollTo(0, ns.wrap.offsetTop + frac * ns.wrap.offsetHeight);
   }, 250);
