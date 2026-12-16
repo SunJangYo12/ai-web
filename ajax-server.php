@@ -382,6 +382,20 @@ elseif (isset($_GET['idexl'])) {
     elseif ($exl[0] == "copyprocpdf") {
         copy($exl[1], 'thumbs/open.pdf');
 
+        $dst = 'pdfview/open.pdf_translated';
+        $src = $exl[1]."_translated";
+
+        if (!file_exists($src))
+        {
+            mkdir($src, 0777, true);
+            copy('pdfview/translate.py', $src."/translate.py");
+        }
+
+        unlink($dst);
+        if (symlink($src, $dst)) {
+           echo "sukses";
+        }
+
         echo 'sukses';
     }
     elseif ($exl[0] == "copyprocimg") {
